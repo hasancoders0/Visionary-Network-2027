@@ -1,36 +1,349 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Visionary Network
 
-## Getting Started
+## Project Requirements and Working Guide
 
-First, run the development server:
+এই README-তে প্রজেক্টের মূল উদ্দেশ্য, সেবা, ওয়েবসাইট, চারটি role-ভিত্তিক dashboard, নিরাপত্তা, প্রযুক্তি, roadmap এবং পরে দেওয়া সিদ্ধান্ত এক জায়গায় রাখা হয়েছে। এটি requirements document, সম্পন্ন কাজের তালিকা নয়। কোনো feature বাস্তবে তৈরি হয়েছে বলে ধরে নেওয়ার আগে কোডে যাচাই করতে হবে।
+
+## 1. প্রজেক্টের পরিচয়
+
+Visionary Network একটি digital service agency এবং agency management/work-progress platform। একই প্রজেক্টে থাকবে:
+
+1. বিদেশি ও আন্তর্জাতিক client-দের জন্য English-only public website।
+2. চারটি role-ভিত্তিক internal dashboard: Admin, Employee, Salesperson এবং Client।
+3. Agency-র project request, sales, project delivery, client communication, billing এবং team operations পরিচালনার workflow।
+
+প্রধান লক্ষ্য হলো সম্ভাব্য client যেন অল্প কথায় বুঝতে পারেন কী সেবা পাওয়া যায়, কাজ শুরু করার উপায় কী, এবং পরে নিজের project-এর অগ্রগতি কোথায় দেখবেন। টিমের জন্য লক্ষ্য হলো দায়িত্ব, কাজ, সময় এবং client updates এক জায়গায় রাখা।
+
+## 2. মূল সেবা
+
+Requirements-এ উল্লেখ করা পাঁচটি মূল public service:
+
+1. **Custom Web Application** - ব্যবসার নিজস্ব workflow বা customer need অনুযায়ী web application তৈরি।
+2. **Website Development** - ব্যবসার পরিচিতি, service, content এবং conversion-এর জন্য website তৈরি ও উন্নত করা।
+3. **SEO** - search engine-এ website ও content খুঁজে পাওয়ার উপযোগী করা।
+4. **Local SEO** - নির্দিষ্ট শহর, এলাকা বা service area-র কাছাকাছি customer-দের কাছে business discoverable করা।
+5. **Digital Marketing** - campaign, content, advertising এবং measurement দিয়ে audience-এ পৌঁছানো ও business growth-এ সহায়তা করা।
+
+Ecommerce, CMS, content, advertising, email marketing, analytics এবং automation-সংক্রান্ত কাজ উপরের service-গুলোর অংশ হিসেবে project অনুযায়ী নেওয়া যাবে। এগুলোকে আপাতত আলাদা core service হিসেবে প্রচার করা হবে না।
+
+## 3. ভাষা, ব্র্যান্ড ও visual direction
+
+- Public website, sign-in page, dashboard, navigation, buttons, helper text এবং system messages সব English-এ হবে।
+- এই README একটি internal project guide; internal ব্যাখ্যার জন্য এতে বাংলা ও প্রচলিত English technical term ব্যবহার করা হয়েছে।
+- Public site হবে সহজ, সরল, আকর্ষণীয়, responsive এবং দ্রুত বোঝা যায় এমন। অপ্রয়োজনীয় card, decoration, text বা animation দিয়ে page ভরানো যাবে না।
+- Existing blue/teal palette, Plus Jakarta Sans heading/UI font এবং Inter body/data font ব্যবহার করতে হবে।
+- Card ও button-এর corner radius সংযত রাখতে হবে; অতিরিক্ত গোলাকার box ব্যবহার করা যাবে না।
+- Logo-র transparent light/dark version ব্যবহার করতে হবে; logo-র পেছনে জোর করে সাদা background বসানো যাবে না।
+- ছবি ও icon-এ সঠিক alt text দিতে হবে; decorative image screen reader থেকে বাদ থাকবে।
+- Scroll animation শুধু নির্বাচিত section-এ ব্যবহার হবে। পুরো website-এ animation, scroll-jacking বা অপ্রয়োজনীয় pinned section থাকবে না। Reduced-motion preference থাকলে animation বন্ধ থাকবে এবং content দৃশ্যমান থাকবে।
+
+## 4. Public website
+
+### 4.1 Page structure
+
+প্রধান public route ও page:
+
+- `/` - Home: brand introduction, service highlights, work examples/portfolio direction, platform/tool logos এবং project-start CTA।
+- `/services` - পাঁচটি service-এর বিস্তারিত বিবরণ ও package information।
+- `/products` - কোম্পানির নিজস্ব digital product, theme বা SaaS product showcase।
+- `/tools` - visitor/client-দের জন্য free বা utility tool; সম্ভাব্য উদাহরণ SEO Checker ও Cost Estimator।
+- `/blogs` - Technology, SEO এবং Digital Marketing বিষয়ে article; CMS থেকে পরিচালনা করা যাবে।
+- `/project-request` - project requirement, budget ও supporting file জমা দেওয়ার form route।
+- `/about` - agency পরিচিতি, কাজের পদ্ধতি ও client-দের সঙ্গে collaboration-এর সংক্ষিপ্ত বিবরণ।
+- `/team` - team member card ও profile; published team data database/CMS থেকে আসবে।
+- `/case-studies` - বাস্তব project-এর challenge, approach, delivered work ও অনুমোদিত outcome; content database/CMS থেকে আসবে। অনুমতি ছাড়া client name, logo বা confidential তথ্য প্রকাশ করা যাবে না। বাস্তব case study তৈরি না হওয়া পর্যন্ত illustrative concept-কে client result হিসেবে দেখানো যাবে না।
+- `/service-areas` - Local SEO-র জন্য বাস্তবে service দেওয়া location-এর overview; location-specific content database/CMS থেকে আসবে। বাস্তব service coverage নিশ্চিত না করে location page প্রকাশ করা যাবে না।
+- `/contact` - সাধারণ প্রশ্ন ও যোগাযোগের জন্য; project-specific inquiry `/project-request`-এ যাবে।
+- `/faq` - service, project process, timeline, communication, maintenance ও payment-সংক্রান্ত সাধারণ প্রশ্ন।
+- `/privacy-policy` - visitor ও client data সংগ্রহ, ব্যবহার, সংরক্ষণ এবং অধিকার সম্পর্কে policy।
+- `/terms-and-conditions` - website ও service ব্যবহারের শর্ত।
+- `/payment-policy` - invoice, deposit, milestone, due date, cancellation ও refund policy।
+- `/cookie-policy` - analytics/advertising cookie ব্যবহার হলে cookie সম্পর্কে তথ্য ও preference controls।
+- `/login` - চারটি role-এর demo login; demo username/password page-এ স্পষ্টভাবে দেখাতে হবে এবং live credential কখনো public copy-তে রাখা যাবে না।
+
+Header navigation ইচ্ছাকৃতভাবে সংক্ষিপ্ত থাকবে: **Services, Case Studies, Products, Insights**। Sign in এবং Start a project থাকবে আলাদা account/primary action হিসেবে। Tools, About, Team, Service Areas, Contact, FAQ এবং policy page-এর link footer-এ থাকবে; route তৈরি হওয়ার আগে কোনো broken link দেখানো যাবে না। Footer-এ link-গুলো Explore, Company, Connect ও Policies group-এ সাজানো যাবে। Mobile navigation হবে accessible off-canvas drawer; open/close, scroll, overlay এবং CTA একে অপরের ওপর পড়বে না।
+
+বর্তমান duplicate-এ About, Team, Case Studies, Service Areas, Contact, FAQ, Privacy Policy, Terms এবং Payment Policy-এর public page scaffold যোগ হয়েছে। Team, Case Studies ও Service Areas এখন honest empty state দেখায়; CMS/database schema ও live connection তৈরি না হওয়া পর্যন্ত sample people, locations বা client results যোগ করা যাবে না। Policy page-গুলো review draft; business entity, jurisdiction এবং বাস্তব payment/data handling অনুযায়ী final review ছাড়া এগুলোকে approved legal policy বলা যাবে না। Analytics/advertising cookie যোগ হলে Cookie Policy ও consent controls যোগ করতে হবে।
+
+### 4.2 Homepage content order
+
+Homepage-এর visitor flow:
+
+1. **Hero:** Visionary Network কী করে, কার জন্য করে এবং পরের action কী - এক headline ও ছোট paragraph-এ স্পষ্ট করা। Primary CTA হবে project request; secondary CTA service page-এ যাবে।
+2. **Services:** Custom Web Application, Website Development, SEO, Local SEO ও Digital Marketing আলাদা করে সংক্ষেপে বোঝানো।
+3. **Work examples:** website, web application এবং search/marketing কাজের উদাহরণ দেখানো। প্রকৃত client case study না থাকলে এগুলোকে illustrative concept বলতে হবে; বাস্তব client result বা testimonial বলে উপস্থাপন করা যাবে না।
+4. **Platforms and tools:** `public/platforms`-এর ৪০টি transparent logo কাজের ধরন অনুযায়ী দেখানো। এগুলো team যে tool ব্যবহার করে তা বোঝাবে; partnership বা endorsement দাবি করবে না।
+5. **How we work:** Understand, Plan, Build & Improve-এর মতো সহজ ধাপে workflow বোঝানো। নির্বাচিত ধাপ scroll করলে একে একে আসতে পারে।
+6. **Insights:** সাম্প্রতিক blog-এর অল্প কয়েকটি preview।
+7. **Closing CTA:** visitor-কে project request শুরু করতে বলা।
+
+Homepage-এর project request route আছে; SRS-এ form-টি landing page-এই থাকার কথা বলা হয়েছে। CTA-তে route-এ পাঠানো যথেষ্ট, নাকি homepage-এ inline form দরকার - এটি পরে নিশ্চিত করতে হবে।
+
+### 4.3 Static ও uploaded media
+
+- Shared/default website image, brand asset ও reusable static illustration এক common public asset area-তে থাকবে।
+- Approved platform/technology logos বর্তমানে `public/platforms`-এ আছে। এগুলো static brand/tool assets; product, project, service বা blog upload-এর বিকল্প নয়।
+- CMS থেকে upload হওয়া image আলাদা entity/folder structure-এ রাখতে হবে, যেমন product, project, service ও blog অনুযায়ী। Upload-এর metadata database-এ থাকবে; file access role ও record access অনুযায়ী নিয়ন্ত্রিত হবে।
+- Blog thumbnail ও inline image-এর storage location হবে `public/uploads/blogs/{slug}/`; editor upload workflow চালু হলে slug অনুযায়ী path তৈরি হবে। শুধু browser preview দেখানোকে actual upload ধরা যাবে না।
+- User interface থেকে upload করা file-কে repository-র static asset ধরে hard-code করা যাবে না।
+
+## 5. User roles ও access boundary
+
+সিস্টেমে চারটি আলাদা role থাকবে। Role-based access server/API level-এ enforce করতে হবে; শুধু sidebar item লুকিয়ে security নিশ্চিত হয়েছে ধরে নেওয়া যাবে না।
+
+### 5.1 Admin
+
+- পুরো agency workspace ও system settings পরিচালনা।
+- Public project request review; প্রয়োজন হলে request-কে Lead বা Project-এ convert করা।
+- Project, employee/team assignment, task, client, invoice, CMS content এবং agency KPI পরিচালনা।
+- সকল employee/salesperson time ও attendance audit করার access।
+- Employee, Client, service/package, product, tool, blog content, team settings এবং reports পরিচালনা।
+
+### 5.2 Employee
+
+Designation হতে পারে Developer, Designer, SEO specialist, Marketer ইত্যাদি; designation role-কে replace করবে না।
+
+- Assigned project ও task-গুলো দেখা/আপডেট করা।
+- GitHub issue/task sync workflow-এ assigned scope-এর মধ্যে কাজ করা।
+- Private Todo, Calendar, Chat, Email, profile এবং নিজের time/attendance দেখা।
+- Assigned project-সংক্রান্ত client ও work diary তথ্য দেখা।
+
+### 5.3 Salesperson
+
+Salesperson একজন in-house business developer; commission-based role নয়।
+
+- নিজের Lead ও Opportunity pipeline পরিচালনা, follow-up Todo ও Calendar ব্যবহার।
+- নিজের client list এবং referred/converted project read-only scope-এ দেখা।
+- Calendar, Chat, Email এবং নিজের daily/monthly work-hours দেখা।
+- Lead Generation, Outreach ও Follow-up sales work category হিসেবে time tracking করা।
+
+### 5.4 Client
+
+- শুধু নিজের account, own projects, project progress, milestones, work diary এবং invoices দেখা।
+- নিজের invoice payment/status দেখা; অন্য client বা internal-only information access না পাওয়া।
+- Project chat/calendar-এ নিজস্ব project-এর scope-এ অংশ নেওয়া।
+- Project onboarding-এ profile, company details, brand assets, domain/hosting access এবং project brief জমা দেওয়া।
+- Milestone preview/file review করে Approve Milestone অথবা note-সহ Request Revision দেওয়া।
+
+### 5.5 Dashboard navigation ও profile controls
+
+Latest user direction অনুযায়ী:
+
+- Dashboard থেকে “Back to public website” CTA দেখানো হবে না।
+- আলাদা Sign out button-এর বদলে header/sidebar profile control-এ avatar/thumbnail, name ও title/designation থাকবে। Click করলে My profile, Settings এবং Sign out-এর মতো account action dropdown-এ থাকবে।
+- “Switch mode” action button দেখানো হবে না। SRS-এ Admin dual-role/employee mode-এর কথা আছে; UI-তে mode switch না দেখানোর latest direction-ই আপাতত অনুসরণ করতে হবে। underlying dual-role behaviour প্রয়োজন কি না তা final করার আগে নিশ্চিত করতে হবে।
+- Support tickets page ও navigation item আপাতত বাদ; user এই feature প্রয়োজন নেই বলেছেন। নিচের SRS-based module list-এ পুরনো support ticket requirement থাকলেও এই সিদ্ধান্ত সেটিকে supersede করে।
+- Dashboard role navigation-এ কেবল সেই role-এর অনুমোদিত page দেখাতে হবে।
+
+প্রস্তাবিত sidebar grouping:
+
+- **Admin:** Dashboard, Project Requests, Projects, Tasks, Personal Todo; Calendar, Chat, Email; Leads, Opportunities, Clients, Invoices, Time & Attendance; আলাদা Services, Products, Tools, Blogs, Case Studies, Service Areas, Team Profiles ও Categories pages; Team operations এবং Site Settings।
+- **Employee:** Dashboard, My Projects, Assigned Tasks, My Todo; Calendar, Chat, Email; Time & Attendance; My Profile।
+- **Salesperson:** Dashboard, Leads, Opportunities, Clients, Projects (read-only), Todo; Calendar, Chat, Email; Time & Attendance; My Profile।
+- **Client:** Dashboard, Projects, Invoices, Work Diary; Project Chat ও Calendar; My Profile।
+
+Support Tickets এই proposed navigation-এ নেই। User পরে প্রয়োজন বললে আলাদা change হিসেবে scope-এ ফিরবে।
+
+### 5.6 Dashboard responsive behaviour ও navigation tools
+
+- Desktop-এ collapsible sidebar এবং multi-column content layout।
+- Tablet/mobile-এ slide-over drawer; দ্রুত access-এর জন্য bottom navigation-এ Dashboard, Tasks, Chat, Todo এবং Profile রাখা SRS-এর লক্ষ্য। Actual role অনুযায়ী অনুপস্থিত page লুকাতে হবে।
+- বড় table mobile-এ card view অথবা horizontal scroll-এ ব্যবহারযোগ্য হবে। Kanban touch drag-and-drop সমর্থন করবে; তা সম্ভব না হলে quick status-change control থাকবে।
+- Admin, Employee ও Salesperson-এর জন্য `Ctrl + K` / `Cmd + K` command palette দিয়ে page, project বা client খোঁজার প্রস্তাব আছে।
+- SRS-এ Light / Dark / System theme-এর requirement আছে। এটি role/mode switch button থেকে আলাদা; final UI-তে রাখার আগে সিদ্ধান্ত দরকার।
+
+## 6. Main workflows ও modules
+
+### 6.1 Project request
+
+- Public form-এ client project description/requirements, budget এবং supporting file পাঠাতে পারবেন।
+- Submission Admin review queue-তে যাবে এবং notification তৈরি করবে।
+- Admin request review করে Lead বা Project-এ convert করতে পারবেন।
+- Status, submitted time, reviewer, notes এবং conversion record রাখতে হবে।
+
+### 6.2 Project delivery
+
+- Project-এ service type, budget type, status, team member, milestone, connected GitHub repository ও logged time থাকবে।
+- Project list service category/status filter করতে পারবে।
+- Client কেবল নিজের project ও অনুমোদিত milestone preview দেখতে পারবেন।
+- Client approval/revision request note-সহ সংরক্ষণ করতে হবে।
+
+### 6.3 Tasks, GitHub ও private Todo
+
+- Task Kanban status: `To Do`, `In Progress`, `Code Review`, `Done`; পাশাপাশি list view থাকবে।
+- Task-এ project ও assignee যুক্ত থাকবে। GitHub Issues API/Webhooks দিয়ে প্রয়োজনীয় two-way sync করা হবে।
+- User-এর personal Todo private থাকবে; title, priority, completion ও reminder support করবে।
+
+### 6.4 Leads ও opportunities
+
+- Lead collection এবং salesperson-owned opportunity pipeline থাকবে।
+- Pipeline stage: `Discovery` -> `Proposal Sent` -> `Negotiation` -> `Closed Won` / `Closed Lost`।
+- `Closed Won` হলে Client record তৈরির workflow থাকবে।
+- Lead, Opportunity, follow-up date, estimated value এবং owner সংরক্ষণ করতে হবে।
+
+### 6.5 Client, invoice ও billing
+
+- Client directory-তে contact details এবং project history থাকবে।
+- Invoice milestone বা approved hourly timesheet থেকে তৈরি হতে পারবে।
+- Invoice PDF export এবং status: `Draft`, `Unpaid`, `Paid`, `Overdue`।
+- Client শুধু নিজের invoice ও payment status দেখতে পারবেন।
+
+### 6.6 Time, attendance ও work diary
+
+- Employee ও Salesperson-এর timer, daily work hours, monthly working days এবং monthly total hours।
+- Client work diary-তে তার project-এর অনুমোদিত time/activity record দেখবেন।
+- Original SRS-এ Chrome Extension Manifest V3 প্রতি প্রায় ১০ মিনিটে random work screenshot capture, compressed upload এবং activity score উল্লেখ আছে।
+- Idle alert, manual time addition request এবং Admin approval workflow-ও SRS-এ আছে।
+- Screenshot retention, visibility, consent/notice, access, deletion policy এবং activity score কীভাবে গণনা হবে - এগুলো SRS-এ পূর্ণভাবে নির্ধারিত নয়; implementation-এর আগে সিদ্ধান্ত দরকার।
+
+### 6.7 Calendar, chat, email ও notifications
+
+- Calendar-এ project deadline, client meeting এবং sales follow-up থাকবে।
+- Chat-এ project group conversation, direct messages, typing indicator, unread count এবং file sharing থাকবে।
+- In-app email hub-এ proposal template ও client email log থাকবে।
+- Notifications: project request, task assignment, invoice update এবং (পরে বাদ দেওয়া না হলে) ticket reply। Latest scope-এ ticket notification বাদ।
+- Real-time update chat, notifications, active timer status এবং Kanban/GitHub issue update-এ প্রযোজ্য।
+
+### 6.8 CMS, products, tools ও blogs
+
+- Homepage ও সাধারণ public page-এর layout/content code-এ থাকবে; এগুলো edit করার CMS menu থাকবে না। Admin Services, Products, Tools, Blogs, Case Studies, Service Areas, Team Profiles এবং Categories পরিচালনা করবেন।
+- Admin Manage menu-তে প্রতিটি content type-এর আলাদা route থাকবে। Service, Product, Tool, Blog, Case Study, Team, Service Area, Category ও Site Settings-এর form/integration আলাদা হবে; save/publish workflow type অনুযায়ী তৈরি হবে। আলাদা overview/landing page থাকবে না।
+- Database-backed `SiteSettings`-এ site title, tagline, default SEO title/description এবং public contact/social links নিয়ন্ত্রণ করা যাবে।
+- Shared category management প্রথমে Blogs, Services ও Products-এর জন্য থাকবে। Category-তে name, URL-safe slug, description, content type, visibility এবং display order থাকবে; slug/content-type combination unique হবে।
+- Blog, Service ও Product editor থেকে category assign করা যাবে। Draft, published এবং archived content-এর public visibility আলাদা থাকবে।
+- Blog editor-এ reusable visual rich-text control, safe HTML source mode, inline image, two-column content block, thumbnail alt text, SEO slug/title/description/keyword, tags এবং search preview থাকবে। Rich editor component অন্যান্য content form-এও reuse করতে হবে।
+- Case Studies-এ client-approved project story, challenge, approach, delivered work, approved outcome, media এবং publish status রাখতে হবে। অনুমোদন record না থাকলে client identifying detail প্রকাশ করা যাবে না।
+- Team Profiles ও Service Areas database/CMS থেকে আসবে। Service-area content শুধু বাস্তবে নিশ্চিত করা coverage-এর জন্য publish হবে।
+- About, Contact, FAQ ও policy page-এর layout/copy code-এ থাকবে; site-wide title/tagline ও SEO/contact defaults আলাদা `SiteSettings` record থেকে আসবে। Legal draft final review ছাড়া approved policy হিসেবে publish করা যাবে না।
+- Public visitor published content দেখতে পারবেন; draft/internal metadata দেখা যাবে না।
+- CMS uploaded files entity-specific storage-এ থাকবে এবং metadata/relationships database-এ সংরক্ষিত হবে।
+
+### 6.9 Client onboarding ও credential vault
+
+- Onboarding wizard-এ client profile, company information, brand asset, domain/hosting access ও project brief সংগ্রহ করা।
+- Original SRS-এ website/cPanel/WordPress/Shopify/Search Console access-এর জন্য encrypted credential vault নির্দিষ্ট আছে; access কেবল Admin ও assigned Employee-দের।
+- Credential encryption, key management, audit ও recovery policy বাস্তবায়নের আগে security design-এ নির্ধারিত হবে। Password কখনো সাধারণ text হিসেবে database বা README-তে রাখা যাবে না।
+
+### 6.10 Team operations ও audit
+
+- Employee/Salesperson Sick Leave ও Casual Leave আবেদন; Admin approval; monthly attendance-এ approved leave সমন্বয়।
+- Manual time request ও system activity audit log; login, invoice edit এবং project status change-এর মতো action record করা।
+- Email OTP বা authenticator-based 2FA এবং session revoke/control SRS-এ আছে।
+- Daily database backup, overdue invoice reminder, attendance summary এবং old screenshot cleanup-এর cron workflows পরিকল্পনায় আছে।
+
+## 7. প্রাথমিক data model
+
+SRS-এ উল্লেখিত Prisma model/fields:
+
+- `User`: role, isDualRoleEnabled, designation, githubUsername.
+- `ProjectRequest`: public request data, review status.
+- `Project`, `ProjectMember`: serviceType, budgetType, status, githubRepoUrl.
+- `Task`: projectId, assigneeId, status, githubIssueNumber, githubIssueUrl.
+- `Todo`: userId, title, isCompleted, priority.
+- `Lead`, `Opportunity`: salespersonId, stage, estimatedValue.
+- `TimeLog`, `Screenshot`: userId, workCategory, workDate, durationSeconds, activityScore, imageUrl.
+- `Invoice`: projectId, amount, status, dueDate.
+- `CmsContent`: Homepage sections, public pages, Services, Products, Tools, Blogs, Case Studies.
+- `CmsCategory`: name, slug, description, contentType (Blog/Service/Product), status, sortOrder; related content-এর সঙ্গে database relation।
+- `SiteSettings`: singleton siteTitle, tagline, defaultSeoTitle, defaultSeoDescription, publicContact এবং socialLinks; password/secret এখানে রাখা যাবে না।
+- `TeamProfile`: public name, designation, introduction, profile image, sortOrder, published status.
+- `ServiceArea`: verified location, slug, Local SEO content, covered services, published status.
+- `SupportTicket`, `TicketReply` SRS-এ ছিল; latest user decision-এ Support Tickets বাদ, তাই বর্তমান scope-এ implement করা হবে না।
+
+এই তালিকা পূর্ণ database schema নয়। Relationships, indexes, retention, file metadata, message/chat, client onboarding, leave, notification, audit, session, 2FA ও credential-vault models পরে নির্ধারণ/যোগ করতে হবে।
+
+## 8. Technology ও architecture direction
+
+### 8.1 Current project direction
+
+- Next.js App Router, React, TypeScript, Tailwind CSS.
+- Existing declared project dependencies include Auth.js/NextAuth, Prisma, MariaDB adapter, TanStack Query, Zustand, React Hook Form, Zod, Framer Motion, Lucide icons এবং GSAP/ScrollTrigger।
+- GSAP ScrollTrigger কেবল Homepage-এর work examples এবং workflow-এর নির্বাচিত item-এ। Reduced-motion preference মানতে হবে।
+- Public/static page data Server Component থেকে render করা যাবে; interactive feature-এ প্রয়োজন অনুযায়ী Client Component।
+
+### 8.2 Target architecture
+
+- `src/app/(public)/`: Home, Services, Products, Tools, Blogs, project request.
+- `src/app/(dashboard)/`: protected role-based dashboard routes.
+- `src/app/api/`: authenticated/validated API route handlers.
+- `src/components/ui/`: reusable Button, Modal, Drawer, DataTable, StatsCard, StatusBadge, EmptyState, SkeletonLoader ইত্যাদি।
+- `src/components/shared/`: Sidebar, Topbar, RoleGuard, KanbanBoard, WorkDiary, reusable public sections ইত্যাদি।
+- `src/features/<module>/`: module-specific components, hooks ও types.
+- `src/services/`: centralized project/task/attendance API service layer.
+- `src/hooks/`: shared hooks যেমন useDebounce, usePagination, useRoleAccess, useRealtimeEvents.
+- `src/lib/`: Prisma, auth, validation ও utility configuration.
+- `src/config/constants.ts`: shared constants; secret/config values `.env` থেকে।
+
+বর্তমান folder structure এই target structure-এর সঙ্গে পুরোপুরি মিলে গেছে বলে ধরে নেওয়া যাবে না; নতুন module তৈরি করার সময় ধীরে ধীরে মিলিয়ে নিতে হবে।
+
+### 8.3 Database, hosting ও integrations
+
+- Local database: MySQL/MariaDB অথবা PostgreSQL; কোনটি final হবে তা নিশ্চিত করতে হবে। Current package manifest-এ MariaDB adapter আছে।
+- Production target: Namecheap cPanel-এ Node.js application; database cPanel MySQL অথবা supported PostgreSQL। Hosting compatibility production deployment-এর আগে যাচাই করতে হবে।
+- GitHub Issues API/Webhooks: project task sync।
+- Chrome Extension Manifest V3: timer, task/sales category selection এবং approved work-logging flow।
+- Real-time provider: Socket.io বা Pusher - SRS-এ alternative, এখনো final নয়।
+- Screenshot/file storage: Cloudflare R2, Cloudinary অথবা Supabase Storage-র মধ্যে নির্বাচন করতে হবে। Free-tier limit ও user-uploaded CMS asset-এর storage একসঙ্গে যাচাই করা দরকার।
+- Cron: attendance summary, invoice reminder, cleanup ও database backup-এর মতো scheduled job।
+
+## 9. Security, code quality ও performance
+
+- Strict RBAC: UI, API, database query - সব layer-এ role/access verify করা। Client record/project boundary enforce করা।
+- Central API client/error handling; automatic auth header, global error handling, token/session refresh policy.
+- Frontend/backend request validation-এ shared Zod schema; API handler-এ authentication ও validation middleware.
+- TypeScript strict mode; `any` এড়িয়ে generated Prisma/shared DTO type ব্যবহার।
+- Reusable table-এ search/filter/sort/pagination; form-এ shared validated inputs; modal/drawer একই UI system follow করবে।
+- ErrorBoundary ব্যবহার; API error wrapper; log-এ secret বা credential রাখা যাবে না।
+- API key, database URL, auth secret hard-code নয়; `.env` ও central config ব্যবহার।
+- ESLint, Prettier এবং production build-এর আগে type check `tsc --noEmit`।
+- Data-fetching section-এ component-level loading/skeleton; পুরো page-কে অপ্রয়োজনীয় loading state-এ আটকে রাখা যাবে না।
+- Next.js cache/streaming, `next/image`, `next/font`, dynamic import, query caching, debounced search (প্রায় 300-500ms), Prisma `select`, indexes এবং বড় list-এ server-side pagination বিবেচনা করতে হবে।
+- Responsive public site ও dashboard; keyboard/focus support, readable contrast, accessible drawer/form এবং mobile-friendly tables/Kanban।
+- SRS-এর Dark/Light/System theme requirement আছে। User-এর “Switch mode বাদ” সিদ্ধান্তটি dashboard-এর Admin/Employee mode action button নিয়ে; color-theme requirement আলাদা এবং সেটি এখনো confirm করা হয়নি।
+
+## 10. Roadmap
+
+SRS-এর পাঁচ ধাপের পরিকল্পনা:
+
+1. **Foundation:** Next.js/Tailwind/Prisma/Auth/RBAC setup এবং public pages, project request, services/products/tools/blogs.
+2. **Sales operations:** role-based dashboard, Leads, Opportunities, Clients ও private Todo.
+3. **Delivery:** Projects, Kanban Tasks এবং GitHub Issues API sync. Support Tickets original SRS-এ ছিল, কিন্তু latest user decision-এ বাদ।
+4. **Work tracking:** Chrome Extension, screenshot storage এবং daily/monthly attendance report. Monitoring/privacy details আগে resolve করতে হবে।
+5. **Operations & launch:** real-time chat/notifications, calendar, email, invoices, cPanel deployment ও cron setup.
+
+## 11. সিদ্ধান্ত ও খোলা প্রশ্ন
+
+### User-এর পরের নির্দেশনায় স্থির হওয়া সিদ্ধান্ত
+
+- Website/dashboard copy English-only.
+- Design simple, attractive, user-friendly; অতিরিক্ত rounded card, box বা decoration নয়।
+- Homepage-এ পাঁচটি মূল service স্পষ্টভাবে দেখাতে হবে; platform logos tool usage বোঝাবে, partner claim নয়।
+- Homepage scroll animation নির্বাচিত অংশে; সব section-এ নয়।
+- Dashboard-এ “Back to public website”, আলাদা Sign out, এবং Admin/Employee “Switch mode” action button দেখানো হবে না। Account action profile dropdown-এ থাকবে।
+- Support Tickets page/navigation আপাতত বাদ।
+- এই shared folder main project নয়; এটি review/copy করার duplicate। এখানে package install বা app/test চালানো যাবে না। Source/config update করতে হবে, আর main project-এ লাগা command user-কে দিতে হবে।
+
+### সিদ্ধান্ত দরকার, scope অনুমান করা যাবে না
+
+- Homepage-এ inline project requirement form লাগবে, নাকি `/project-request` route-এ CTA যথেষ্ট?
+- Admin-এর dual-role capability UI switch ছাড়া দরকার কি না?
+- MySQL, MariaDB না PostgreSQL - কোন database production-এ ব্যবহার হবে?
+- Socket.io না Pusher; Cloudflare R2, Cloudinary না Supabase Storage?
+- Screenshot tracking কতদিন রাখা হবে, কারা দেখতে পারবে, user notice/consent ও deletion flow কী হবে?
+- Credential vault-এর key management, recovery এবং audit implementation কীভাবে হবে?
+- Dark/Light/System theme switcher দরকার কি না?
+- প্রকৃত portfolio/client testimonial পাওয়া গেলে illustrative concept-এর জায়গায় কোন content ব্যবহার হবে?
+- Support ticket বাদ থাকলেও client revision request বা general project communication-এর জন্য কোন workflow যথেষ্ট হবে?
+
+## 12. Duplicate project-এ কাজ ও main project-এ নেওয়া
+
+এই workspace হলো main project-এর duplicate। এখানে code ও প্রয়োজনীয় manifest/lockfile পরিবর্তন review-এর জন্য তৈরি হবে। Package install, app run বা tests এখানে করা হবে না, যদি না user আলাদা করে বলেন।
+
+এই project-এর current code GSAP/ScrollTrigger ব্যবহার করে; `package.json` ও `package-lock.json`-এ dependency declaration রাখতে হবে। Updated files main project-এ কপি করার পর main project root-এ:
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+যদি package manifest/lockfile কপি না করা হয়, main project root-এ `npm install gsap` চালাতে হবে।

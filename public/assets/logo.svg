@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="850" height="270" viewBox="50 32 850 270" fill="none" role="img" aria-labelledby="title desc">
+  <title id="title">Visionary Network</title>
+  <desc id="desc">A transparent digital services mark combining a web app window, connected data points, a rising performance chart, and the Visionary Network wordmark.</desc>
+  <defs>
+    <linearGradient id="vStroke" x1="135" y1="78" x2="296" y2="255" gradientUnits="userSpaceOnUse"><stop stop-color="#2563EB"/><stop offset=".55" stop-color="#1689CE"/><stop offset="1" stop-color="#10B981"/></linearGradient>
+    <linearGradient id="orbitStroke" x1="78" y1="209" x2="334" y2="116" gradientUnits="userSpaceOnUse"><stop stop-color="#10B981"/><stop offset=".52" stop-color="#38BDF8"/><stop offset="1" stop-color="#2563EB"/></linearGradient>
+    <linearGradient id="word" x1="382" y1="100" x2="786" y2="163" gradientUnits="userSpaceOnUse"><stop stop-color="#123B78"/><stop offset="1" stop-color="#0F766E"/></linearGradient>
+  </defs>
+  <g transform="translate(-3 0)"><g>
+  <ellipse cx="205" cy="169" rx="137" ry="51" transform="rotate(-26 205 169)" stroke="#2563EB" stroke-opacity=".14" stroke-width="2"/>
+  <path d="M76 226C92 255 121 274 154 278" stroke="url(#orbitStroke)" stroke-width="5" stroke-linecap="round"/>
+  <path d="M298 73C325 91 342 119 345 151" stroke="url(#orbitStroke)" stroke-width="5" stroke-linecap="round"/>
+  <rect x="111" y="91" width="186" height="147" rx="21" fill="none" stroke="url(#vStroke)" stroke-width="9"/>
+  <path d="M116 132H292" stroke="#DCE8F5" stroke-width="5"/>
+  <circle cx="135" cy="112" r="5" fill="#EF4444"/><circle cx="153" cy="112" r="5" fill="#F59E0B"/><circle cx="171" cy="112" r="5" fill="#10B981"/>
+  <path d="M142 208V190M173 208V174M204 208V184" stroke="#93C5FD" stroke-width="10" stroke-linecap="round"/>
+  <path d="M132 184L170 168L198 178L246 146" stroke="url(#vStroke)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M232 143L248 144L246 160" stroke="#10B981" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="132" cy="184" r="6" fill="#2563EB"/><circle cx="170" cy="168" r="6" fill="#1689CE"/><circle cx="198" cy="178" r="6" fill="#10B981"/>
+  <circle cx="76" cy="226" r="8" fill="#10B981" stroke="#FFFFFF" stroke-width="4"/>
+  <circle cx="345" cy="151" r="8" fill="#2563EB" stroke="#FFFFFF" stroke-width="4"/>
+  <rect x="302" y="56" width="15" height="15" rx="4" fill="#10B981"/>
+  <rect x="324" y="44" width="10" height="10" rx="3" fill="#F59E0B"/>
+  <rect x="326" y="68" width="9" height="9" rx="3" fill="#60A5FA"/>
+</g></g>
+  <path d="M378 85V255" stroke="#DCE8F5" stroke-width="2"/>
+  <circle cx="378" cy="85" r="4" fill="#10B981"/>
+  <g font-family="Plus Jakarta Sans, Inter, Segoe UI, Arial, sans-serif">
+    <text x="416" y="158" fill="url(#word)" font-size="84" font-weight="800" letter-spacing="1.4">VISIONARY</text>
+    <text x="420" y="225" fill="#2563EB" font-size="44" font-weight="700" letter-spacing="9">NETWORK</text>
+  </g>
+</svg>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none" role="img" aria-labelledby="title desc">
+  <title id="title">Visionary Network site icon</title>
+  <desc id="desc">A compact web application window with a rising connected data graph.</desc>
+  <defs>
+    <linearGradient id="frame" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse"><stop stop-color="#2563EB"/><stop offset="1" stop-color="#10B981"/></linearGradient>
+    <linearGradient id="chart" x1="17" y1="45" x2="48" y2="26" gradientUnits="userSpaceOnUse"><stop stop-color="#2563EB"/><stop offset="1" stop-color="#10B981"/></linearGradient>
+  </defs>
+  <rect x="6" y="8" width="52" height="48" rx="11" stroke="url(#frame)" stroke-width="4"/>
+  <path d="M8 22H56" stroke="#CBD5E1" stroke-width="3"/>
+  <circle cx="15" cy="15" r="1.8" fill="#2563EB"/><circle cx="21" cy="15" r="1.8" fill="#F59E0B"/><circle cx="27" cy="15" r="1.8" fill="#10B981"/>
+  <path d="M18 45V39M27 45V34M36 45V37" stroke="#93C5FD" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M16 39L27 33L35 36L47 28" stroke="url(#chart)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M41 28H47V34" stroke="#10B981" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="16" cy="39" r="2.3" fill="#2563EB"/><circle cx="27" cy="33" r="2.3" fill="#1689CE"/><circle cx="35" cy="36" r="2.3" fill="#10B981"/>
+</svg>
