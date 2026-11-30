@@ -50,7 +50,7 @@ Ecommerce, CMS, content, advertising, email marketing, analytics এবং autom
 - `/blogs` - Technology, SEO এবং Digital Marketing বিষয়ে article; CMS থেকে পরিচালনা করা যাবে।
 - `/project-request` - project requirement, budget ও supporting file জমা দেওয়ার form route।
 - `/about` - agency পরিচিতি, কাজের পদ্ধতি ও client-দের সঙ্গে collaboration-এর সংক্ষিপ্ত বিবরণ।
-- `/team` - team member card ও profile; published team data database/CMS থেকে আসবে।
+- `/team` - public-এ দেখানোর জন্য অনুমোদিত team member card ও profile; প্রকাশের অনুমতি Team Management থেকে নিয়ন্ত্রিত হবে।
 - `/case-studies` - বাস্তব project-এর challenge, approach, delivered work ও অনুমোদিত outcome; content database/CMS থেকে আসবে। অনুমতি ছাড়া client name, logo বা confidential তথ্য প্রকাশ করা যাবে না। বাস্তব case study তৈরি না হওয়া পর্যন্ত illustrative concept-কে client result হিসেবে দেখানো যাবে না।
 - `/service-areas` - Local SEO-র জন্য বাস্তবে service দেওয়া location-এর overview; location-specific content database/CMS থেকে আসবে। বাস্তব service coverage নিশ্চিত না করে location page প্রকাশ করা যাবে না।
 - `/contact` - সাধারণ প্রশ্ন ও যোগাযোগের জন্য; project-specific inquiry `/project-request`-এ যাবে।
@@ -77,7 +77,7 @@ Homepage-এর visitor flow:
 6. **Insights:** সাম্প্রতিক blog-এর অল্প কয়েকটি preview।
 7. **Closing CTA:** visitor-কে project request শুরু করতে বলা।
 
-Homepage-এর project request route আছে; SRS-এ form-টি landing page-এই থাকার কথা বলা হয়েছে। CTA-তে route-এ পাঠানো যথেষ্ট, নাকি homepage-এ inline form দরকার - এটি পরে নিশ্চিত করতে হবে।
+Homepage এবং service/product pages থেকে `/project-request`-এ CTA থাকবে; service/product CTA নির্বাচিত item-টি query parameter দিয়ে form-এ prefill করবে।
 
 ### 4.3 Static ও uploaded media
 
@@ -119,8 +119,10 @@ Salesperson একজন in-house business developer; commission-based role ন�
 
 ### 5.4 Client
 
-- শুধু নিজের account, own projects, project progress, milestones, work diary এবং invoices দেখা।
+- শুধু নিজের account, own projects, project progress, milestones, project tasks, personal Todo, work diary এবং invoices দেখা।
 - নিজের invoice payment/status দেখা; অন্য client বা internal-only information access না পাওয়া।
+- নিজের project-এ task তৈরি করতে, task-এর status বদলাতে এবং project updates দেখতে পারবে। নতুন task project team-এর employee-দের মধ্যেই assign হবে।
+- Client-কে assignee করে task তৈরি করার অধিকার শুধু Admin-এর; যেমন access বা project information চাওয়ার জন্য। Employee/Salesperson client-এর নামে task তৈরি বা assign করতে পারবে না।
 - Project chat/calendar-এ নিজস্ব project-এর scope-এ অংশ নেওয়া।
 - Project onboarding-এ profile, company details, brand assets, domain/hosting access এবং project brief জমা দেওয়া।
 - Milestone preview/file review করে Approve Milestone অথবা note-সহ Request Revision দেওয়া।
@@ -130,17 +132,17 @@ Salesperson একজন in-house business developer; commission-based role ন�
 Latest user direction অনুযায়ী:
 
 - Dashboard থেকে “Back to public website” CTA দেখানো হবে না।
-- আলাদা Sign out button-এর বদলে header/sidebar profile control-এ avatar/thumbnail, name ও title/designation থাকবে। Click করলে My profile, Settings এবং Sign out-এর মতো account action dropdown-এ থাকবে।
+- Avatar dropdown-এ per-user Profile, Messages, Taskboard, My Follow-ups, Ask team এবং Logout থাকবে। My Follow-ups sidebar item নয়; কেবল avatar menu থেকে খোলা যাবে। Site Settings avatar dropdown-এ নয়; অনুমোদিত Manage sidebar-এ থাকবে। Client role-এর Taskboard shortcut Tasks-এ যাবে, এবং role-allowed routes-ই খোলা যাবে।
 - “Switch mode” action button দেখানো হবে না। SRS-এ Admin dual-role/employee mode-এর কথা আছে; UI-তে mode switch না দেখানোর latest direction-ই আপাতত অনুসরণ করতে হবে। underlying dual-role behaviour প্রয়োজন কি না তা final করার আগে নিশ্চিত করতে হবে।
 - Support tickets page ও navigation item আপাতত বাদ; user এই feature প্রয়োজন নেই বলেছেন। নিচের SRS-based module list-এ পুরনো support ticket requirement থাকলেও এই সিদ্ধান্ত সেটিকে supersede করে।
 - Dashboard role navigation-এ কেবল সেই role-এর অনুমোদিত page দেখাতে হবে।
 
 প্রস্তাবিত sidebar grouping:
 
-- **Admin:** Dashboard, Project Requests, Projects, Tasks, Personal Todo; Calendar, Chat, Email; Leads, Opportunities, Clients, Invoices, Time & Attendance; আলাদা Services, Products, Tools, Blogs, Case Studies, Service Areas, Team Profiles ও Categories pages; Team operations এবং Site Settings।
-- **Employee:** Dashboard, My Projects, Assigned Tasks, My Todo; Calendar, Chat, Email; Time & Attendance; My Profile।
-- **Salesperson:** Dashboard, Leads, Opportunities, Clients, Projects (read-only), Todo; Calendar, Chat, Email; Time & Attendance; My Profile।
-- **Client:** Dashboard, Projects, Invoices, Work Diary; Project Chat ও Calendar; My Profile।
+- **Admin:** Dashboard, Project Requests, Projects, Tasks, Personal Todo; Apps-এর মধ্যে Calendar, Chat, Email, Follow-ups; Leads, Opportunities, Clients, Invoices, Time & Attendance; আলাদা Services, Products, Tools, Blogs, Case Studies, Service Areas ও Categories pages; Team operations এবং Site Settings। My Follow-ups avatar menu-তে।
+- **Employee:** Dashboard, My Projects, Assigned Tasks, My Todo; Apps-এর মধ্যে Calendar, Chat, Email, Follow-ups; Time & Attendance; My Profile। Admin চাইলে invite-এর সময় Employee-কে আলাদা public-site content management access দিতে পারবেন। My Follow-ups avatar menu-তে।
+- **Salesperson:** Dashboard, Leads, Opportunities, Clients, Projects (read-only), Todo; Apps-এর মধ্যে Calendar, Chat, Email, Follow-ups; Time & Attendance; My Profile। My Follow-ups avatar menu-তে।
+- **Client:** Dashboard, My Projects, Tasks, My Todo, Invoices, Work Diary; Project Chat ও Calendar; My Profile। Team-wide Follow-ups ও Email-এ access নেই; ব্যক্তিগত My Follow-ups শুধু avatar menu থেকে খুলবে।
 
 Support Tickets এই proposed navigation-এ নেই। User পরে প্রয়োজন বললে আলাদা change হিসেবে scope-এ ফিরবে।
 
@@ -156,10 +158,10 @@ Support Tickets এই proposed navigation-এ নেই। User পরে প�
 
 ### 6.1 Project request
 
-- Public form-এ client project description/requirements, budget এবং supporting file পাঠাতে পারবেন।
-- Submission Admin review queue-তে যাবে এবং notification তৈরি করবে।
-- Admin request review করে Lead বা Project-এ convert করতে পারবেন।
-- Status, submitted time, reviewer, notes এবং conversion record রাখতে হবে।
+- Public service/product page-এর CTA দিয়ে common `/project-request` form-এ আসবে; selected type, item name ও slug prefill হবে।
+- Form-এ contact details, selected service/product, brief, optional budget/timeline, preferred follow-up method (Email default / WhatsApp), WhatsApp number when needed, এবং contact consent থাকবে। Payment নয়, enquiry জমা হবে।
+- Current preview record-গুলো একই browser-এর local storage-এ রাখা হয় এবং Admin-এর Project Requests page-এ review/status update ও email/WhatsApp contact links দেখা যায়। এটি cross-device/live intake নয়; database, authenticated submission, email notifications এবং retention controls পরে যুক্ত করতে হবে।
+- Planned statuses: New, Reviewing, Contacted, Qualified, Closed. পরে Admin request-কে Lead বা Project-এ convert করতে পারবেন।
 
 ### 6.2 Project delivery
 
@@ -171,7 +173,10 @@ Support Tickets এই proposed navigation-এ নেই। User পরে প�
 ### 6.3 Tasks, GitHub ও private Todo
 
 - Task Kanban status: `To Do`, `In Progress`, `Code Review`, `Done`; পাশাপাশি list view থাকবে।
-- Task-এ project ও assignee যুক্ত থাকবে। GitHub Issues API/Webhooks দিয়ে প্রয়োজনীয় two-way sync করা হবে।
+- Task-এ project, creator, assignee, assignee type, status, due date ও status history যুক্ত থাকবে। GitHub Issues API/Webhooks দিয়ে প্রয়োজনীয় two-way sync করা হবে।
+- Client কেবল তার নিজের project-এ task তৈরি করতে এবং status বদলাতে পারবে। Client-created task project-এ যুক্ত employee/team-এর কাছে assign হবে; project-এর বাইরের employee assign করা যাবে না।
+- Client-কে assignee করে task তৈরি/assign করতে পারবে শুধু Admin। Employee বা Salesperson client-এর নামে task তৈরি করতে পারবে না। Admin-এর তৈরি client task-এ access, credentials নয় এমন required materials, বা information request-এর মতো client action থাকবে।
+- Employee নিজের assigned task update করতে পারবে। Admin সব project task manage করতে পারবে। API এবং database query-তে creator/project/assignee role check বাধ্যতামূলক।
 - User-এর personal Todo private থাকবে; title, priority, completion ও reminder support করবে।
 
 ### 6.4 Leads ও opportunities
@@ -201,19 +206,24 @@ Support Tickets এই proposed navigation-এ নেই। User পরে প�
 - Calendar-এ project deadline, client meeting এবং sales follow-up থাকবে।
 - Chat-এ project group conversation, direct messages, typing indicator, unread count এবং file sharing থাকবে।
 - In-app email hub-এ proposal template ও client email log থাকবে।
+- Calendar, Chat ও Email-এর আলাদা dashboard pages থাকবে।
+- Apps group-এর `/apps/follow-ups` page-এ Client ছাড়া Admin, Employee ও Salesperson আসন্ন scheduled reminders দেখতে পারবেন। `/my-follow-ups` প্রত্যেক role-এর avatar menu থেকে খোলে এবং কেবল নিজের reminder দেখবে; sidebar item থাকবে না।
+- Follow-up record-এ owner, related project/lead/opportunity, due date/time, notification channel (Email/WhatsApp), consent, status, এবং delivery result থাকবে। Client-রা team-wide follow-up list দেখতে পারবেন না।
+- Email/WhatsApp reminder delivery এবং scheduled jobs/cron database ও messaging integration-এর পরে যুক্ত হবে। Current pages শুধু preview; তারা schedule বা message তৈরি/পাঠায় না।
 - Notifications: project request, task assignment, invoice update এবং (পরে বাদ দেওয়া না হলে) ticket reply। Latest scope-এ ticket notification বাদ।
 - Real-time update chat, notifications, active timer status এবং Kanban/GitHub issue update-এ প্রযোজ্য।
 
 ### 6.8 CMS, products, tools ও blogs
 
-- Homepage ও সাধারণ public page-এর layout/content code-এ থাকবে; এগুলো edit করার CMS menu থাকবে না। Admin Services, Products, Tools, Blogs, Case Studies, Service Areas, Team Profiles এবং Categories পরিচালনা করবেন।
-- Admin Manage menu-তে প্রতিটি content type-এর আলাদা route থাকবে। Service, Product, Tool, Blog, Case Study, Team, Service Area, Category ও Site Settings-এর form/integration আলাদা হবে; save/publish workflow type অনুযায়ী তৈরি হবে। আলাদা overview/landing page থাকবে না।
+- Homepage ও সাধারণ public page-এর layout/content code-এ থাকবে; এগুলো edit করার CMS menu থাকবে না। Admin Services, Products, Tools, Blogs, Case Studies, Service Areas এবং Categories পরিচালনা করবেন।
+- Admin Manage menu-তে প্রতিটি CMS content type-এর আলাদা route থাকবে। Service, Product, Tool, Blog, Case Study, Service Area, Category ও Site Settings-এর form/integration আলাদা হবে; save/publish workflow type অনুযায়ী তৈরি হবে। Team Profiles route-টি form নয়—এটি সব workspace member, admin-সহ, দেখাবে এবং public website visibility নিয়ন্ত্রণ করবে। আলাদা overview/landing page থাকবে না।
 - Database-backed `SiteSettings`-এ site title, tagline, default SEO title/description এবং public contact/social links নিয়ন্ত্রণ করা যাবে।
 - Shared category management প্রথমে Blogs, Services ও Products-এর জন্য থাকবে। Category-তে name, URL-safe slug, description, content type, visibility এবং display order থাকবে; slug/content-type combination unique হবে।
 - Blog, Service ও Product editor থেকে category assign করা যাবে। Draft, published এবং archived content-এর public visibility আলাদা থাকবে।
 - Blog editor-এ reusable visual rich-text control, safe HTML source mode, inline image, two-column content block, thumbnail alt text, SEO slug/title/description/keyword, tags এবং search preview থাকবে। Rich editor component অন্যান্য content form-এও reuse করতে হবে।
 - Case Studies-এ client-approved project story, challenge, approach, delivered work, approved outcome, media এবং publish status রাখতে হবে। অনুমোদন record না থাকলে client identifying detail প্রকাশ করা যাবে না।
-- Team Profiles ও Service Areas database/CMS থেকে আসবে। Service-area content শুধু বাস্তবে নিশ্চিত করা coverage-এর জন্য publish হবে।
+- Public Team page-এর profile employee account থেকে আসবে: Admin Team Management থেকে invite পাঠাবেন; member account তৈরি করে নিজের public profile তথ্য ও ছবি যোগ/আপডেট করবে; Admin Team Profiles তালিকা থেকে public visibility allow বা revoke করবেন। Admin-সহ সব workspace member তালিকায় থাকবে, তবে public toggle আলাদা থাকবে। শুধুমাত্র অনুমোদিত ও visible member-রাই `/team`-এ দেখাবেন। এখানে profile creation form থাকবে না। Service-area content CMS/database থেকে আসবে এবং শুধু বাস্তবে নিশ্চিত করা coverage-এর জন্য publish হবে।
+- Team Management-এর আলাদা invitation page-এ Full Name, Personal Email, Business Email, `Employee`/`Salesperson` role ও Title থাকবে; invite form-এ profile image থাকবে না। Employee হলে optional `canManageSite` permission checkbox থাকবে। Invitee Personal Email-এ invitation পাবে, username/password দিয়ে account তৈরি করবে এবং পরে My Profile থেকে image ও personal information দেবে। Personal Email পরিবর্তনযোগ্য; Business Email, role ও title member edit করতে পারবে না। Browser-only preview-তে password সংরক্ষণ হবে না; secure auth, database, one-time invite token এবং email delivery পরে সংযুক্ত হবে।
 - About, Contact, FAQ ও policy page-এর layout/copy code-এ থাকবে; site-wide title/tagline ও SEO/contact defaults আলাদা `SiteSettings` record থেকে আসবে। Legal draft final review ছাড়া approved policy হিসেবে publish করা যাবে না।
 - Public visitor published content দেখতে পারবেন; draft/internal metadata দেখা যাবে না।
 - CMS uploaded files entity-specific storage-এ থাকবে এবং metadata/relationships database-এ সংরক্ষিত হবে।
@@ -236,17 +246,19 @@ Support Tickets এই proposed navigation-এ নেই। User পরে প�
 SRS-এ উল্লেখিত Prisma model/fields:
 
 - `User`: role, isDualRoleEnabled, designation, githubUsername.
-- `ProjectRequest`: public request data, review status.
+- `ProjectRequest`: requester identity/contact details, service/product reference, brief, optional budget/timeline, preferred contact channel, WhatsApp number when opted in, consent timestamp, review status, notes, and conversion references. Validate and persist server-side; do not treat the browser preview as live intake.
 - `Project`, `ProjectMember`: serviceType, budgetType, status, githubRepoUrl.
-- `Task`: projectId, assigneeId, status, githubIssueNumber, githubIssueUrl.
+- `Task`: projectId, createdById/createdByRole, employee assigneeId or client assigneeId (mutually exclusive), status, dueDate, status history, githubIssueNumber, githubIssueUrl. Client-created tasks must target a project the client owns and assign only to employees on that project. Only Admin may assign a task to a Client.
 - `Todo`: userId, title, isCompleted, priority.
+- `FollowUp`: ownerId, createdById, relatedRecordType/relatedRecordId, dueAt, contactChannel, consent/notification eligibility, status, sentAt, and delivery reference. Team and personal views must be role-scoped; Clients cannot query other users' follow-ups.
 - `Lead`, `Opportunity`: salespersonId, stage, estimatedValue.
 - `TimeLog`, `Screenshot`: userId, workCategory, workDate, durationSeconds, activityScore, imageUrl.
 - `Invoice`: projectId, amount, status, dueDate.
 - `CmsContent`: Homepage sections, public pages, Services, Products, Tools, Blogs, Case Studies.
 - `CmsCategory`: name, slug, description, contentType (Blog/Service/Product), status, sortOrder; related content-এর সঙ্গে database relation।
 - `SiteSettings`: singleton siteTitle, tagline, defaultSeoTitle, defaultSeoDescription, publicContact এবং socialLinks; password/secret এখানে রাখা যাবে না।
-- `TeamProfile`: public name, designation, introduction, profile image, sortOrder, published status.
+- `WorkspaceMember`: fullName, personalEmail, businessEmail, username, role (Admin/Employee/Salesperson), title, `canManageSite`, invitation/account status, follow-up channel preference (Email by default or WhatsApp), and WhatsApp click-to-chat link. These profile preferences are currently saved in the local browser preview; persist them with the member record when the database is connected.
+- `TeamProfile`: userId relation, public introduction, profile image, sortOrder, public visibility/approval; member profile image ও introduction My Profile থেকে নিয়ন্ত্রণ করবে। Business email, role ও title WorkspaceMember-এর admin-managed field থাকবে।
 - `ServiceArea`: verified location, slug, Local SEO content, covered services, published status.
 - `SupportTicket`, `TicketReply` SRS-এ ছিল; latest user decision-এ Support Tickets বাদ, তাই বর্তমান scope-এ implement করা হবে না।
 
@@ -325,7 +337,6 @@ SRS-এর পাঁচ ধাপের পরিকল্পনা:
 
 ### সিদ্ধান্ত দরকার, scope অনুমান করা যাবে না
 
-- Homepage-এ inline project requirement form লাগবে, নাকি `/project-request` route-এ CTA যথেষ্ট?
 - Admin-এর dual-role capability UI switch ছাড়া দরকার কি না?
 - MySQL, MariaDB না PostgreSQL - কোন database production-এ ব্যবহার হবে?
 - Socket.io না Pusher; Cloudflare R2, Cloudinary না Supabase Storage?

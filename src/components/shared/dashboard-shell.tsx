@@ -18,31 +18,37 @@ type NavGroup = { label: string; items: NavItem[] };
 
 const overview: NavItem = { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard };
 const profileItem: NavItem = { href: "/profile", label: "My profile", icon: Users };
-const apps = (includeEmail = true): NavGroup => ({
+const apps = (includeEmail = true, includeFollowUps = true): NavGroup => ({
   label: "Apps",
   items: [
     { href: "/apps/calendar", label: "Calendar", icon: CalendarDays },
     { href: "/apps/chat", label: "Chat", icon: MessageCircle },
     ...(includeEmail ? [{ href: "/apps/email", label: "Email", icon: Mail }] : []),
+    ...(includeFollowUps ? [{ href: "/apps/follow-ups", label: "Follow-ups", icon: Clock3 }] : []),
   ],
 });
+
+const siteManagement: NavGroup = {
+  label: "Manage",
+  items: [
+    { href: "/cms/services", label: "Services", icon: Wrench },
+    { href: "/cms/products", label: "Products", icon: Package },
+    { href: "/cms/tools", label: "Tools", icon: Wrench },
+    { href: "/cms/blogs", label: "Blogs", icon: Newspaper },
+    { href: "/cms/case-studies", label: "Case studies", icon: BriefcaseBusiness },
+    { href: "/cms/service-areas", label: "Service areas", icon: MapPin },
+    { href: "/cms/team", label: "Team profiles", icon: Users },
+    { href: "/cms/categories", label: "Categories", icon: Tags },
+    { href: "/settings", label: "Site settings", icon: Settings },
+  ],
+};
 
 const roleNavigation: Record<DemoRole, NavGroup[]> = {
   admin: [
     { label: "Workspace", items: [overview, { href: "/project-requests", label: "Project requests", icon: FileText }, { href: "/projects", label: "Projects", icon: FolderKanban }, { href: "/tasks", label: "Tasks", icon: CheckSquare }, { href: "/todo", label: "Personal todo", icon: CheckSquare }] },
     apps(),
     { label: "Business", items: [{ href: "/leads", label: "Leads", icon: TrendingUp }, { href: "/opportunities", label: "Opportunities", icon: BriefcaseBusiness }, { href: "/clients", label: "Clients", icon: Users }, { href: "/invoices", label: "Invoices", icon: WalletCards }, { href: "/time-tracker", label: "Time & attendance", icon: Clock3 }, { href: "/team-management", label: "Team management", icon: Users }] },
-    { label: "Manage", items: [
-      { href: "/cms/services", label: "Services", icon: Wrench },
-      { href: "/cms/products", label: "Products", icon: Package },
-      { href: "/cms/tools", label: "Tools", icon: Wrench },
-      { href: "/cms/blogs", label: "Blogs", icon: Newspaper },
-      { href: "/cms/case-studies", label: "Case studies", icon: BriefcaseBusiness },
-      { href: "/cms/service-areas", label: "Service areas", icon: MapPin },
-      { href: "/cms/team", label: "Team profiles", icon: Users },
-      { href: "/cms/categories", label: "Categories", icon: Tags },
-      { href: "/settings", label: "Site settings", icon: Settings },
-    ] },
+    siteManagement,
   ],
   employee: [
     { label: "Workspace", items: [overview, { href: "/projects", label: "My projects", icon: FolderKanban }, { href: "/tasks", label: "Assigned tasks", icon: CheckSquare }, { href: "/todo", label: "My todo", icon: CheckSquare }, { href: "/time-tracker", label: "Time & attendance", icon: Clock3 }] },
@@ -53,8 +59,8 @@ const roleNavigation: Record<DemoRole, NavGroup[]> = {
     apps(),
   ],
   client: [
-    { label: "My workspace", items: [overview, { href: "/projects", label: "My projects", icon: FolderKanban }, { href: "/invoices", label: "Invoices & payments", icon: WalletCards }, { href: "/work-diary", label: "Work diary", icon: Clock3 }] },
-    apps(false),
+    { label: "My workspace", items: [overview, { href: "/projects", label: "My projects", icon: FolderKanban }, { href: "/tasks", label: "Tasks", icon: CheckSquare }, { href: "/todo", label: "My Todo", icon: CheckSquare }, { href: "/invoices", label: "Invoices & payments", icon: WalletCards }, { href: "/work-diary", label: "Work diary", icon: Clock3 }] },
+    apps(false, false),
   ],
 };
 
@@ -73,7 +79,7 @@ const mobileRoutes: Record<DemoRole, string[]> = {
 };
 
 type DashboardShellProps = { children: ReactNode };
-type DemoUser = { name: string; label: string; jobTitle: string; role: DemoRole };
+type DemoUser = { name: string; label: string; jobTitle: string; role: DemoRole; email: string; personalEmail?: string; canManageSite: boolean };
 
 export function DashboardShell({ children }: DashboardShellProps) {
   const pathname = usePathname();
@@ -93,11 +99,13 @@ export function DashboardShell({ children }: DashboardShellProps) {
       const parsed = JSON.parse(stored) as Partial<DemoUser> & { baseRole?: string };
       if (!parsed.name || !parsed.label || !parsed.role || !(parsed.role in roleNavigation)) throw new Error("Invalid demo session");
       const role = parsed.baseRole === "admin" ? "admin" : parsed.role as DemoRole;
-      const allowedRoutes = [...roleNavigation[role].flatMap((group) => group.items.map((item) => item.href)), "/profile", ...(role === "admin" ? ["/settings"] : [])];
+      const canManageSite = parsed.canManageSite === true;
+      const quickMenuRoutes = [...(role === "salesperson" ? ["/tasks"] : []), "/my-follow-ups"];
+      const allowedRoutes = [...roleNavigation[role].flatMap((group) => group.items.map((item) => item.href)), ...quickMenuRoutes, ...(role === "employee" && canManageSite ? siteManagement.items.map((item) => item.href) : []), "/profile", ...(role === "admin" ? ["/settings"] : [])];
       const canOpen = allowedRoutes.some((route) => pathname === route || pathname.startsWith(route + "/"));
       const defaultTitles: Record<DemoRole, string> = { admin: "Founder & CEO", employee: "Developer", salesperson: "Business Development", client: "Client" };
       const defaultLabels: Record<DemoRole, string> = { admin: "Administrator", employee: "Employee", salesperson: "Salesperson", client: "Client" };
-      const user = { name: parsed.name, label: parsed.baseRole === "admin" ? defaultLabels[role] : parsed.label, jobTitle: parsed.jobTitle || defaultTitles[role], role };
+      const user = { name: parsed.name, label: parsed.baseRole === "admin" ? defaultLabels[role] : parsed.label, jobTitle: parsed.jobTitle || defaultTitles[role], role, email: parsed.email || "", personalEmail: parsed.personalEmail, canManageSite };
       setDemoUser(user);
       sessionStorage.setItem(DEMO_SESSION_KEY, JSON.stringify(user));
       if (!canOpen) {
@@ -111,6 +119,22 @@ export function DashboardShell({ children }: DashboardShellProps) {
       router.replace("/login");
     }
   }, [pathname, router]);
+
+  useEffect(() => {
+    const refreshProfile = () => {
+      const stored = sessionStorage.getItem(DEMO_SESSION_KEY);
+      if (!stored) return;
+      try {
+        const parsed = JSON.parse(stored) as Partial<DemoUser>;
+        if (!parsed.name || !parsed.label || !parsed.role || !(parsed.role in roleNavigation)) return;
+        setDemoUser({ name: parsed.name, label: parsed.label, jobTitle: parsed.jobTitle || "Team member", role: parsed.role, email: parsed.email || "", personalEmail: parsed.personalEmail, canManageSite: parsed.canManageSite === true });
+      } catch {
+        return;
+      }
+    };
+    window.addEventListener("visionary-profile-updated", refreshProfile);
+    return () => window.removeEventListener("visionary-profile-updated", refreshProfile);
+  }, []);
 
   useEffect(() => {
     if (!mobileOpen && !profileOpen) return;
@@ -141,7 +165,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
     return <div className="flex min-h-screen items-center justify-center bg-slate-50"><span className="size-8 animate-spin rounded-full border-2 border-primary border-r-transparent" role="status" aria-label="Loading workspace" /></div>;
   }
 
-  const groups = roleNavigation[demoUser.role];
+  const groups = demoUser.role === "employee" && demoUser.canManageSite ? [...roleNavigation.employee, siteManagement] : roleNavigation[demoUser.role];
   const allItems = groups.flatMap((group) => group.items);
   const quickNavItems = [...allItems, profileItem];
   const current = allItems.find((item) => item.href === pathname) ?? allItems.find((item) => pathname.startsWith(item.href + "/")) ?? overview;
@@ -189,12 +213,15 @@ export function DashboardShell({ children }: DashboardShellProps) {
                 <span className="hidden min-w-0 sm:block"><span className="block max-w-28 truncate text-xs font-bold text-slate-800">{demoUser.name}</span><span className="mt-0.5 block max-w-28 truncate text-[10px] text-slate-500">{demoUser.jobTitle}</span></span>
                 <ChevronDown size={14} className={`hidden text-slate-400 transition sm:block ${profileOpen ? "rotate-180" : ""}`} />
               </button>
-              {profileOpen && <div role="menu" aria-label="Profile menu" className="absolute right-0 top-[calc(100%+10px)] z-50 w-60 overflow-hidden rounded-md border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-950/10">
+              {profileOpen && <div role="menu" aria-label="Profile menu" className="absolute right-0 top-[calc(100%+10px)] z-50 max-h-[calc(100vh-88px)] w-60 overflow-y-auto rounded-md border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-950/10">
                 <div className="border-b border-slate-100 px-3 py-3"><p className="truncate text-sm font-bold text-slate-900">{demoUser.name}</p><p className="mt-0.5 truncate text-xs text-slate-500">{demoUser.jobTitle}</p><span className="mt-2 inline-flex rounded-md bg-blue-50 px-2 py-1 text-[10px] font-semibold text-primary">{demoUser.label}</span></div>
-                <Link role="menuitem" href="/profile" onClick={() => setProfileOpen(false)} className="mt-1 flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"><Users size={16} className="text-slate-400" />My profile</Link>
-                {demoUser.role === "admin" && <Link role="menuitem" href="/settings" onClick={() => setProfileOpen(false)} className="flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"><Settings size={16} className="text-slate-400" />Site settings</Link>}
+                <Link role="menuitem" href="/profile" onClick={() => setProfileOpen(false)} className="mt-1 flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"><Users size={16} className="text-slate-400" />Profile</Link>
+                <Link role="menuitem" href="/apps/chat" onClick={() => setProfileOpen(false)} className="flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"><MessageCircle size={16} className="text-slate-400" />Messages</Link>
+                <Link role="menuitem" href="/tasks" onClick={() => setProfileOpen(false)} className="flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"><CheckSquare size={16} className="text-slate-400" />Taskboard</Link>
+                <Link role="menuitem" href="/my-follow-ups" onClick={() => setProfileOpen(false)} className="flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"><Clock3 size={16} className="text-slate-400" />My Follow-ups</Link>
+                <Link role="menuitem" href="/apps/chat?view=team" onClick={() => setProfileOpen(false)} className="flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"><Users size={16} className="text-slate-400" />Ask team</Link>
                 <div className="my-1 border-t border-slate-100" />
-                <button role="menuitem" type="button" onClick={signOut} className="flex w-full items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-semibold text-rose-600 transition hover:bg-rose-50"><LogOut size={16} />Sign out</button>
+                <button role="menuitem" type="button" onClick={signOut} className="flex w-full items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-semibold text-rose-600 transition hover:bg-rose-50"><LogOut size={16} />Logout</button>
               </div>}
             </div>
           </div>

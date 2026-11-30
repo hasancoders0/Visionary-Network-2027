@@ -11,16 +11,26 @@ const copy: Record<string, { description: string; highlights: string[] }> = {
   "Time & Attendance": { description: "Review daily and monthly work time, attendance summaries, and submitted work logs.", highlights: ["Daily hours", "Monthly working days", "Time log review"] },
   "Services CMS": { description: "Manage public service descriptions, related media, packages, and service categories.", highlights: ["Service details and visibility", "Shared service categories", "Page order and metadata"] },
   "Products CMS": { description: "Manage public product listings, details, media, and product categories.", highlights: ["Product details and visibility", "Shared product categories", "Images and page metadata"] },
-  "Tools CMS": { description: "Manage the public tools and utilities available to website visitors.", highlights: ["Tool descriptions", "Availability and visibility", "Public page details"] },
+  "Tools CMS": { description: "Manage cards in the public tools directory and link each card to a utility hosted in a separate project.", highlights: ["Tool card name and category", "External destination URL", "Card image and visibility"] },
   "Blogs CMS": { description: "Draft, edit, and publish articles for the public insights section.", highlights: ["Article drafts and publishing", "Shared blog categories", "Author and search metadata"] },
   "Case Studies CMS": { description: "Manage approved client stories, project details, media, and publish status for the public portfolio.", highlights: ["Client-approved project stories", "Challenge, approach, and outcome", "Publish visibility and media"] },
   "Service Areas CMS": { description: "Manage verified locations and location-specific content for Local SEO pages.", highlights: ["Confirmed service locations", "Location-specific page content", "Publish visibility"] },
-  "Team Profiles CMS": { description: "Manage the team introductions and profile details displayed on the public website.", highlights: ["Published name and role", "Profile photo and introduction", "Display order and visibility"] },
-  Categories: { description: "Create and organize shared categories used by public Blogs, Services, and Products.", highlights: ["Category name and URL slug", "Content type assignment", "Description and publish status"] },
+  Categories: { description: "Create and organize shared categories used by public Blogs, Services, Products, and the Tools directory.", highlights: ["Category name and URL slug", "Content type assignment", "Description and publish status"] },
   "Site Settings": { description: "Manage database-controlled site identity and shared defaults, including the site title, tagline, search metadata, and public contact links. Public page content remains managed in code.", highlights: ["Site title and tagline", "Default search title and description", "Public contact and social links"] },
 };
 
+const createActions: Record<string, { href: string; label: string }> = {
+  "Blogs CMS": { href: "/cms/blogs/new", label: "New blog post" },
+  "Services CMS": { href: "/cms/services/new", label: "New service" },
+  "Products CMS": { href: "/cms/products/new", label: "New product" },
+  "Tools CMS": { href: "/cms/tools/new", label: "New tool card" },
+  "Case Studies CMS": { href: "/cms/case-studies/new", label: "New case study" },
+  "Service Areas CMS": { href: "/cms/service-areas/new", label: "New service area" },
+  Categories: { href: "/cms/categories/new", label: "New category" },
+};
+
 export function DashboardModulePage({ title, description }: { title: string; description?: string }) {
+  const createAction = createActions[title];
   const details = copy[title] ?? {
     description: `${title} is part of the role-based workspace. This area is prepared for its connected workflow and records.`,
     highlights: ["Role-aware workspace access", "Clear status and activity", "Connected records will appear here"],
@@ -30,7 +40,7 @@ export function DashboardModulePage({ title, description }: { title: string; des
       <section className="rounded-md border border-border bg-white p-6 shadow-sm sm:p-8">
         <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
           <div className="max-w-2xl"><span className="inline-flex size-12 items-center justify-center rounded-md bg-blue-50 text-primary"><FolderKanban size={22} /></span><p className="mt-5 text-[10px] font-bold uppercase tracking-[.18em] text-primary">Workspace module</p><h2 className="mt-2 font-heading text-3xl font-extrabold tracking-tight text-slate-950">{title}</h2><p className="mt-3 text-sm leading-6 text-slate-500">{description ?? details.description}</p></div>
-          <div className="flex flex-wrap items-center gap-3"><span className="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700"><ShieldCheck size={15} /> Role-aware workspace</span>{title === "Blogs CMS" && <Link href="/cms/blogs/new" className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white transition hover:bg-primary-hover">New blog post <ArrowUpRight size={14} /></Link>}{title === "Services CMS" && <Link href="/cms/services/new" className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white transition hover:bg-primary-hover">New service <ArrowUpRight size={14} /></Link>}</div>
+          <div className="flex flex-wrap items-center gap-3"><span className="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700"><ShieldCheck size={15} /> Role-aware workspace</span>{createAction && <Link href={createAction.href} className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white transition hover:bg-primary-hover">{createAction.label}<ArrowUpRight size={14} /></Link>}</div>
         </div>
         <div className="mt-7 grid gap-3 sm:grid-cols-3">{details.highlights.map((highlight, index) => <div key={highlight} className="rounded-md border border-slate-100 bg-slate-50/80 p-4"><span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">0{index + 1}</span><p className="mt-2 text-sm font-semibold leading-5 text-slate-700">{highlight}</p></div>)}</div>
         {title === "Site Settings" && <div className="mt-7 space-y-4">

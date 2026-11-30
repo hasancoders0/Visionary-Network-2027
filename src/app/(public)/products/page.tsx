@@ -55,6 +55,7 @@ export default function ProductsPage() {
                   <div className="flex items-center justify-between"><span className="text-xs font-bold tracking-[.15em] text-slate-300">{area.number}</span><span className={"flex size-12 items-center justify-center rounded-md " + area.color}><Icon size={21} /></span></div>
                   <h2 className="mt-7 font-heading text-xl font-bold text-slate-900">{area.title}</h2>
                   <p className="mt-3 text-sm leading-6 text-foreground-muted">{area.description}</p>
+                  <Link href={`/project-request?type=product&item=${encodeURIComponent(area.title)}&slug=${area.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`} className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-primary">Discuss this product idea <ArrowRight size={15} /></Link>
                 </article>
               );
             })}

@@ -3,8 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { ArrowLeft, ArrowUpRight, Check, Clock3, Eye, FileImage, Globe2, ImagePlus, Search, Tag, X } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Clock3, Eye, Globe2, Search, Tag, X } from "lucide-react";
 import { RichContentEditor, sanitizeRichHtml } from "@/components/shared/rich-content-editor";
+import { ImageSourceField } from "@/components/shared/image-source-field";
 
 const inputClass = "mt-2 h-11 w-full rounded-md border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-4 focus:ring-primary/10";
 const labelClass = "text-xs font-semibold text-slate-700";
@@ -111,15 +112,10 @@ export function BlogPostEditorForm() {
 
           <section className="rounded-md border border-border bg-white p-5 shadow-sm sm:p-6">
             <div className="flex items-center gap-2"><span className="flex size-7 items-center justify-center rounded-md bg-blue-50 text-[10px] font-extrabold text-primary">02</span><h3 className="font-heading text-base font-bold text-slate-900">Thumbnail image</h3></div>
-            <div className="mt-5 grid gap-5 sm:grid-cols-[220px_1fr]">
-              <div className="relative flex aspect-[16/10] items-center justify-center overflow-hidden rounded-md border border-dashed border-slate-300 bg-slate-50">
-                {thumbnail ? <Image src={thumbnail} alt={thumbnailAlt || (title ? `${title} thumbnail preview` : "Blog thumbnail preview")} fill unoptimized className="object-cover" /> : <div className="text-center text-slate-400"><FileImage size={24} className="mx-auto" /><span className="mt-2 block text-[11px]">Image preview</span></div>}
-              </div>
-              <div className="flex flex-col items-start justify-center">
-                <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 transition hover:border-blue-200 hover:bg-blue-50/60"><ImagePlus size={15} className="text-primary" />{thumbnail ? "Change thumbnail" : "Choose thumbnail"}<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; if (file) { setThumbnail(URL.createObjectURL(file)); setThumbnailName(file.name); } event.currentTarget.value = ""; }} /></label>
-                <p className="mt-3 text-xs leading-5 text-slate-500">Use a clear landscape image. PNG, JPG, or WebP.</p>
-                {thumbnailName && <p className="mt-2 max-w-full truncate text-xs font-medium text-emerald-700"><Check size={13} className="mr-1 inline" />{thumbnailName} · local preview only</p>}
-                <label className={`mt-4 block w-full ${labelClass}`}>Image alt text
+            <div className="mt-5 space-y-4">
+              <ImageSourceField title="Blog thumbnail" value={thumbnail} name={thumbnailName} onChange={(url, name) => { setThumbnail(url); setThumbnailName(name); }} recommendations={["Article card: 1200 × 750 px (8:5)", "Article page cover: 1600 × 900 px (16:9)"]} />
+              <div className="max-w-2xl">
+                <label className={`block w-full ${labelClass}`}>Image alt text
                   <input value={thumbnailAlt} onChange={(event) => setThumbnailAlt(event.target.value)} className={inputClass} placeholder="Describe the image for accessibility" />
                 </label>
               </div>

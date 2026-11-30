@@ -1,7 +1,7 @@
 import { ArrowDown, Check, ClipboardList, MessageCircle, ShieldCheck, Sparkles } from "lucide-react";
-import { ProjectRequestForm } from "@/components/shared/project-request-form";
+import { PublicInquiryForm } from "@/components/shared/public-inquiry-form";
 
-export const metadata = { title: "Start a project" };
+export const metadata = { title: "Service and product enquiry" };
 
 const steps = [
   { icon: ClipboardList, title: "We review your brief", text: "Your goals and requirements are organized for the team." },
@@ -9,7 +9,11 @@ const steps = [
   { icon: Check, title: "We agree on a plan", text: "Scope, priorities, and next steps become clear." },
 ];
 
-export default function ProjectRequestPage() {
+type RequestSearchParams = { type?: string; item?: string; slug?: string };
+
+export default async function ProjectRequestPage({ searchParams }: { searchParams: Promise<RequestSearchParams> }) {
+  const params = await searchParams;
+  const initialKind = params.type === "service" || params.type === "product" ? params.type : "other";
   return (
     <main>
       <section className="relative isolate overflow-hidden bg-gradient-to-br from-white via-[#F8FBFF] to-[#EFFAF7]">
@@ -19,8 +23,8 @@ export default function ProjectRequestPage() {
           <p className="inline-flex items-center gap-2 rounded-full border border-blue-100 bg-white px-3.5 py-2 text-xs font-bold uppercase tracking-[.16em] text-primary shadow-sm"><Sparkles size={14} className="text-success" /> Project request</p>
           <div className="mt-6 grid gap-10 lg:grid-cols-[.8fr_1.2fr] lg:items-start">
             <div className="lg:sticky lg:top-28">
-              <h1 className="max-w-xl font-heading text-4xl font-extrabold leading-tight tracking-tight text-slate-950 sm:text-5xl">Let’s make your next idea a clear plan.</h1>
-              <p className="mt-5 max-w-lg text-base leading-7 text-foreground-muted">Share a few details about your project. A useful first brief helps us understand your goals and prepare the right questions.</p>
+              <h1 className="max-w-xl font-heading text-4xl font-extrabold leading-tight tracking-tight text-slate-950 sm:text-5xl">Let’s find the right next step.</h1>
+              <p className="mt-5 max-w-lg text-base leading-7 text-foreground-muted">Tell us which service or product interests you and what you are looking to achieve. Our team will review your enquiry and get in touch.</p>
               <a href="#request-form" className="mt-6 inline-flex items-center gap-2 text-sm font-bold text-primary">Go to the form <ArrowDown size={15} /></a>
               <div className="mt-9 rounded-md border border-white bg-white/80 p-5 shadow-sm">
                 <div className="flex items-center gap-2"><ShieldCheck size={18} className="text-emerald-600" /><h2 className="text-sm font-bold text-slate-900">What happens next</h2></div>
@@ -33,7 +37,7 @@ export default function ProjectRequestPage() {
               </div>
               <p className="mt-4 text-[11px] leading-5 text-slate-400">You can leave optional fields blank. Please do not include passwords or private account credentials.</p>
             </div>
-            <div id="request-form"><ProjectRequestForm /></div>
+            <div id="request-form"><PublicInquiryForm initialKind={initialKind} initialItem={params.item ?? ""} initialSlug={params.slug ?? ""} /></div>
           </div>
         </div>
       </section>

@@ -114,7 +114,7 @@ export default function ServicesPage() {
                   <ul className="mt-5 space-y-2.5 border-t border-slate-100 pt-5">
                     {service.details.map((detail) => <li key={detail} className="flex items-start gap-2 text-xs leading-5 text-slate-600"><Check size={14} className="mt-0.5 shrink-0 text-success" />{detail}</li>)}
                   </ul>
-                  <Link href="/project-request" className="mt-6 inline-flex items-center gap-2 text-sm font-bold text-primary">Discuss this service <ArrowRight size={15} className="transition group-hover:translate-x-1" /></Link>
+                  <Link href={`/project-request?type=service&item=${encodeURIComponent(service.title)}&slug=${service.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`} className="mt-6 inline-flex items-center gap-2 text-sm font-bold text-primary">Discuss this service <ArrowRight size={15} className="transition group-hover:translate-x-1" /></Link>
                 </article>
               );
             })}

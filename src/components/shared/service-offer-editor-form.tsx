@@ -2,9 +2,10 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { ArrowLeft, ArrowUpRight, Check, Clock3, Eye, FileImage, ImagePlus, Plus, Tag, Trash2, X } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { ArrowLeft, ArrowUpRight, Check, Clock3, Eye, Plus, Tag, Trash2, X } from "lucide-react";
 import { RichContentEditor, sanitizeRichHtml } from "@/components/shared/rich-content-editor";
+import { ImageGalleryField, ImageSourceField, type GalleryAsset } from "@/components/shared/image-source-field";
 
 type PackageKey = "basic" | "standard" | "premium";
 type OfferPackage = { name: string; description: string; price: string; deliveryDays: string; revisions: string; features: string };
@@ -40,7 +41,7 @@ export function ServiceOfferEditorForm() {
   const [thumbnail, setThumbnail] = useState<string | null>(null);
   const [thumbnailName, setThumbnailName] = useState("");
   const [thumbnailAlt, setThumbnailAlt] = useState("");
-  const [gallery, setGallery] = useState<{ url: string; name: string }[]>([]);
+  const [gallery, setGallery] = useState<GalleryAsset[]>([]);
   const [requirements, setRequirements] = useState("");
   const [metaTitle, setMetaTitle] = useState("");
   const [metaTitleEdited, setMetaTitleEdited] = useState(false);
@@ -50,16 +51,12 @@ export function ServiceOfferEditorForm() {
   const [tags, setTags] = useState<string[]>([]);
   const [featured, setFeatured] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const mediaUrlsRef = useRef<string[]>([]);
   const previewCloseRef = useRef<HTMLButtonElement>(null);
   const previewReturnFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!slugEdited) setSlug(toSlug(title));
   }, [title, slugEdited]);
-  useEffect(() => {
-    return () => mediaUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
-  }, []);
   useEffect(() => {
     if (!previewOpen) return;
     const previousOverflow = document.body.style.overflow;
@@ -73,28 +70,6 @@ export function ServiceOfferEditorForm() {
       previewReturnFocusRef.current?.focus();
     };
   }, [previewOpen]);
-
-  function chooseThumbnail(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.currentTarget.files?.[0];
-    if (file) {
-      const url = URL.createObjectURL(file);
-      mediaUrlsRef.current.push(url);
-      setThumbnail(url);
-      setThumbnailName(file.name);
-    }
-    event.currentTarget.value = "";
-  }
-
-  function chooseGallery(event: ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(event.currentTarget.files ?? []);
-    const newImages = files.map((file) => {
-      const url = URL.createObjectURL(file);
-      mediaUrlsRef.current.push(url);
-      return { url, name: file.name };
-    });
-    setGallery((current) => [...current, ...newImages]);
-    event.currentTarget.value = "";
-  }
 
   function updatePackage(key: PackageKey, field: keyof OfferPackage, value: string) {
     setPackages((current) => ({ ...current, [key]: { ...current[key], [field]: value } }));
@@ -155,11 +130,11 @@ export function ServiceOfferEditorForm() {
 
           <section className="rounded-md border border-border bg-white p-5 shadow-sm sm:p-6">
             <div className="flex items-center gap-2"><span className="flex size-7 items-center justify-center rounded-md bg-blue-50 text-[10px] font-extrabold text-primary">02</span><h3 className="font-heading text-base font-bold text-slate-900">Service thumbnail and gallery</h3></div>
-            <div className="mt-5 grid gap-5 sm:grid-cols-[220px_1fr]">
-              <div className="relative flex aspect-[16/10] items-center justify-center overflow-hidden rounded-md border border-dashed border-slate-300 bg-slate-50">{thumbnail ? <Image src={thumbnail} alt={thumbnailAlt || (title ? `${title} service thumbnail` : "Service thumbnail preview")} fill unoptimized className="object-cover" /> : <div className="text-center text-slate-400"><FileImage size={24} className="mx-auto" /><span className="mt-2 block text-[11px]">Cover image preview</span></div>}</div>
-              <div className="flex flex-col items-start justify-center"><label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 transition hover:border-blue-200 hover:bg-blue-50/60"><ImagePlus size={15} className="text-primary" />{thumbnail ? "Change cover image" : "Choose cover image"}<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={chooseThumbnail} /></label><p className="mt-3 text-xs leading-5 text-slate-500">Use a clear image that represents the service. PNG, JPG, or WebP.</p>{thumbnailName && <p className="mt-2 max-w-full truncate text-xs font-medium text-emerald-700"><Check size={13} className="mr-1 inline" />{thumbnailName} · preview only</p>}<label className={`mt-4 block w-full ${labelClass}`}>Cover image alt text<input value={thumbnailAlt} onChange={(event) => setThumbnailAlt(event.target.value)} className={inputClass} placeholder="Describe the image for accessibility" /></label></div>
+            <div className="mt-5 space-y-4">
+              <ImageSourceField title="Service cover image" value={thumbnail} name={thumbnailName} onChange={(url, name) => { setThumbnail(url); setThumbnailName(name); }} recommendations={["Service card: 1200 × 750 px (8:5)", "Service page cover: 1600 × 900 px (16:9)"]} />
+              <label className={`block max-w-2xl ${labelClass}`}>Cover image alt text<input value={thumbnailAlt} onChange={(event) => setThumbnailAlt(event.target.value)} className={inputClass} placeholder="Describe the image for accessibility" /></label>
             </div>
-            <div className="mt-5 border-t border-slate-100 pt-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h4 className="text-xs font-bold text-slate-800">More service images</h4><p className="mt-1 text-[11px] text-slate-500">Add examples or screenshots for the service gallery.</p></div><label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border border-slate-200 px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"><Plus size={14} />Add images<input type="file" accept="image/png,image/jpeg,image/webp" multiple className="sr-only" onChange={chooseGallery} /></label></div>{gallery.length > 0 && <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">{gallery.map((image, index) => <div key={`${image.name}-${index}`} className="relative aspect-[4/3] overflow-hidden rounded-md border border-slate-200"><Image src={image.url} alt={image.name} fill unoptimized className="object-cover" /><button type="button" onClick={() => setGallery((current) => current.filter((_, imageIndex) => imageIndex !== index))} aria-label={`Remove ${image.name}`} className="absolute right-2 top-2 rounded-md bg-white/95 p-1.5 text-slate-600 shadow transition hover:text-rose-600"><Trash2 size={13} /></button></div>)}</div>}</div>
+            <ImageGalleryField images={gallery} onChange={setGallery} recommendations={["Gallery images: 1600 × 900 px (16:9)", "Keep key details away from the outer edges."]} />
           </section>
 
           <section className="rounded-md border border-border bg-white p-5 shadow-sm sm:p-6">
@@ -196,7 +171,7 @@ export function ServiceOfferEditorForm() {
         </aside>
       </form>
 
-      {previewOpen && <div className="fixed inset-0 z-[70] overflow-y-auto bg-slate-950/55 p-4 backdrop-blur-sm sm:p-8" role="dialog" aria-modal="true" aria-label="Service preview" tabIndex={-1} onMouseDown={(event) => { if (event.target === event.currentTarget) setPreviewOpen(false); }}><div className="mx-auto my-4 max-w-6xl overflow-hidden rounded-md bg-white shadow-2xl sm:my-10"><div className="flex items-center justify-between border-b border-slate-200 px-5 py-4"><div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-primary">Service preview</p><p className="mt-1 text-xs text-slate-500">Preview only · not published</p></div><button ref={previewCloseRef} type="button" onClick={() => setPreviewOpen(false)} aria-label="Close preview" className="rounded-md p-2 text-slate-500 hover:bg-slate-100"><X size={18} /></button></div><div className="mx-auto max-w-5xl px-5 py-7 sm:px-10 sm:py-10"><div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_330px]"><div><p className="text-xs font-bold uppercase tracking-[.14em] text-primary">{tags[0] || "Professional service"}</p>{featured && <span className="mt-3 inline-flex rounded bg-blue-50 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-primary">Featured</span>}<h1 className="mt-3 font-heading text-3xl font-extrabold leading-tight text-slate-950 sm:text-4xl">{title || "Your service title"}</h1><p className="mt-3 text-sm leading-6 text-slate-600">{summary || "Your service summary will appear here."}</p>{thumbnail && <div className="relative mt-6 aspect-[16/9] overflow-hidden rounded-md"><Image src={thumbnail} alt={thumbnailAlt || "Service cover"} fill unoptimized className="object-cover" /></div>}<div className="rich-content mt-7" dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(description) }} />{!description && <p className="mt-7 text-sm text-slate-400">Detailed service information will appear here.</p>}{gallery.length > 0 && <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3">{gallery.map((item, index) => <div key={`${item.name}-${index}`} className="relative aspect-[4/3] overflow-hidden rounded-md"><Image src={item.url} alt={item.name} fill unoptimized className="object-cover" /></div>)}</div>}<section className="mt-9"><h2 className="font-heading text-xl font-bold text-slate-900">Frequently asked questions</h2><div className="mt-4 space-y-4">{faqs.filter((item) => item.question.trim() || item.answer.trim()).map((item) => <div key={item.id} className="border-b border-slate-100 pb-4"><h3 className="text-sm font-bold text-slate-800">{item.question || "Question"}</h3><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">{item.answer || "Answer"}</p></div>)}{!faqs.some((item) => item.question.trim() || item.answer.trim()) && <p className="text-sm text-slate-400">Add answers to common client questions here.</p>}</div></section></div><aside className="space-y-3 lg:sticky lg:top-8 lg:self-start"><h2 className="font-heading text-lg font-bold text-slate-900">Choose a package</h2>{packageOrder.map((key) => { const offer = packages[key]; return <div key={key} className={`rounded-md border p-4 ${key === "standard" ? "border-blue-300 bg-blue-50/40" : "border-slate-200"}`}><div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{packageLabels[key]} package</p><h3 className="mt-1 text-sm font-bold text-slate-900">{offer.name || packageLabels[key]}</h3></div><p className="text-lg font-extrabold text-slate-950">{offer.price ? `$${offer.price}` : "Set price"}</p></div><p className="mt-2 text-xs leading-5 text-slate-600">{offer.description}</p><div className="mt-3 flex gap-4 text-[11px] font-medium text-slate-500"><span><Clock3 size={12} className="mr-1 inline" />{offer.deliveryDays || "—"} days</span><span>{offer.revisions || "—"} revisions</span></div><ul className="mt-3 space-y-1.5">{offer.features.split("\n").filter(Boolean).map((feature) => <li key={feature} className="text-xs text-slate-600"><Check size={13} className="mr-1.5 inline text-emerald-600" />{feature}</li>)}</ul><button type="button" className="mt-4 h-9 w-full rounded-md bg-primary text-xs font-bold text-white">Continue</button></div>; })}</aside></div></div></div></div>}
+      {previewOpen && <div className="fixed inset-0 z-[70] overflow-y-auto bg-slate-950/55 p-4 backdrop-blur-sm sm:p-8" role="dialog" aria-modal="true" aria-label="Service preview" tabIndex={-1} onMouseDown={(event) => { if (event.target === event.currentTarget) setPreviewOpen(false); }}><div className="mx-auto my-4 max-w-6xl overflow-hidden rounded-md bg-white shadow-2xl sm:my-10"><div className="flex items-center justify-between border-b border-slate-200 px-5 py-4"><div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-primary">Service preview</p><p className="mt-1 text-xs text-slate-500">Preview only · not published</p></div><button ref={previewCloseRef} type="button" onClick={() => setPreviewOpen(false)} aria-label="Close preview" className="rounded-md p-2 text-slate-500 hover:bg-slate-100"><X size={18} /></button></div><div className="mx-auto max-w-5xl px-5 py-7 sm:px-10 sm:py-10"><div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_330px]"><div><p className="text-xs font-bold uppercase tracking-[.14em] text-primary">{tags[0] || "Professional service"}</p>{featured && <span className="mt-3 inline-flex rounded bg-blue-50 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-primary">Featured</span>}<h1 className="mt-3 font-heading text-3xl font-extrabold leading-tight text-slate-950 sm:text-4xl">{title || "Your service title"}</h1><p className="mt-3 text-sm leading-6 text-slate-600">{summary || "Your service summary will appear here."}</p>{thumbnail && <div className="relative mt-6 aspect-[16/9] overflow-hidden rounded-md"><Image src={thumbnail} alt={thumbnailAlt || "Service cover"} fill unoptimized className="object-cover" /></div>}<div className="rich-content mt-7" dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(description) }} />{!description && <p className="mt-7 text-sm text-slate-400">Detailed service information will appear here.</p>}{gallery.length > 0 && <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3">{gallery.map((item, index) => <div key={`${item.name}-${index}`} className="relative aspect-[4/3] overflow-hidden rounded-md"><Image src={item.url} alt={item.alt || item.name} fill unoptimized className="object-cover" /></div>)}</div>}<section className="mt-9"><h2 className="font-heading text-xl font-bold text-slate-900">Frequently asked questions</h2><div className="mt-4 space-y-4">{faqs.filter((item) => item.question.trim() || item.answer.trim()).map((item) => <div key={item.id} className="border-b border-slate-100 pb-4"><h3 className="text-sm font-bold text-slate-800">{item.question || "Question"}</h3><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">{item.answer || "Answer"}</p></div>)}{!faqs.some((item) => item.question.trim() || item.answer.trim()) && <p className="text-sm text-slate-400">Add answers to common client questions here.</p>}</div></section></div><aside className="space-y-3 lg:sticky lg:top-8 lg:self-start"><h2 className="font-heading text-lg font-bold text-slate-900">Choose a package</h2>{packageOrder.map((key) => { const offer = packages[key]; return <div key={key} className={`rounded-md border p-4 ${key === "standard" ? "border-blue-300 bg-blue-50/40" : "border-slate-200"}`}><div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{packageLabels[key]} package</p><h3 className="mt-1 text-sm font-bold text-slate-900">{offer.name || packageLabels[key]}</h3></div><p className="text-lg font-extrabold text-slate-950">{offer.price ? `$${offer.price}` : "Set price"}</p></div><p className="mt-2 text-xs leading-5 text-slate-600">{offer.description}</p><div className="mt-3 flex gap-4 text-[11px] font-medium text-slate-500"><span><Clock3 size={12} className="mr-1 inline" />{offer.deliveryDays || "—"} days</span><span>{offer.revisions || "—"} revisions</span></div><ul className="mt-3 space-y-1.5">{offer.features.split("\n").filter(Boolean).map((feature) => <li key={feature} className="text-xs text-slate-600"><Check size={13} className="mr-1.5 inline text-emerald-600" />{feature}</li>)}</ul><button type="button" className="mt-4 h-9 w-full rounded-md bg-primary text-xs font-bold text-white">Continue</button></div>; })}</aside></div></div></div></div>}
     </div>
   );
 }
