@@ -1,4 +1,4 @@
-import { MyProfileEditor } from "@/components/shared/my-profile-editor";
+import { MyProfileEditor } from "@/components/dashboard/my-profile-editor";
 
 export const metadata = { title: "My profile" };
 

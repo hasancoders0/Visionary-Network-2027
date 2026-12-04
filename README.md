@@ -241,35 +241,33 @@ Support Tickets এই proposed navigation-এ নেই। User পরে প�
 - Email OTP বা authenticator-based 2FA এবং session revoke/control SRS-এ আছে।
 - Daily database backup, overdue invoice reminder, attendance summary এবং old screenshot cleanup-এর cron workflows পরিকল্পনায় আছে।
 
-## 7. প্রাথমিক data model
+## 7. Database schema ও table group
 
-SRS-এ উল্লেখিত Prisma model/fields:
+এখনকার schema-তে কেবল ১৬টি প্রয়োজনীয় model রাখা হয়েছে:
 
-- `User`: role, isDualRoleEnabled, designation, githubUsername.
-- `ProjectRequest`: requester identity/contact details, service/product reference, brief, optional budget/timeline, preferred contact channel, WhatsApp number when opted in, consent timestamp, review status, notes, and conversion references. Validate and persist server-side; do not treat the browser preview as live intake.
-- `Project`, `ProjectMember`: serviceType, budgetType, status, githubRepoUrl.
-- `Task`: projectId, createdById/createdByRole, employee assigneeId or client assigneeId (mutually exclusive), status, dueDate, status history, githubIssueNumber, githubIssueUrl. Client-created tasks must target a project the client owns and assign only to employees on that project. Only Admin may assign a task to a Client.
-- `Todo`: userId, title, isCompleted, priority.
-- `FollowUp`: ownerId, createdById, relatedRecordType/relatedRecordId, dueAt, contactChannel, consent/notification eligibility, status, sentAt, and delivery reference. Team and personal views must be role-scoped; Clients cannot query other users' follow-ups.
-- `Lead`, `Opportunity`: salespersonId, stage, estimatedValue.
-- `TimeLog`, `Screenshot`: userId, workCategory, workDate, durationSeconds, activityScore, imageUrl.
-- `Invoice`: projectId, amount, status, dueDate.
-- `CmsContent`: Homepage sections, public pages, Services, Products, Tools, Blogs, Case Studies.
-- `CmsCategory`: name, slug, description, contentType (Blog/Service/Product), status, sortOrder; related content-এর সঙ্গে database relation।
-- `SiteSettings`: singleton siteTitle, tagline, defaultSeoTitle, defaultSeoDescription, publicContact এবং socialLinks; password/secret এখানে রাখা যাবে না।
-- `WorkspaceMember`: fullName, personalEmail, businessEmail, username, role (Admin/Employee/Salesperson), title, `canManageSite`, invitation/account status, follow-up channel preference (Email by default or WhatsApp), and WhatsApp click-to-chat link. These profile preferences are currently saved in the local browser preview; persist them with the member record when the database is connected.
-- `TeamProfile`: userId relation, public introduction, profile image, sortOrder, public visibility/approval; member profile image ও introduction My Profile থেকে নিয়ন্ত্রণ করবে। Business email, role ও title WorkspaceMember-এর admin-managed field থাকবে।
-- `ServiceArea`: verified location, slug, Local SEO content, covered services, published status.
-- `SupportTicket`, `TicketReply` SRS-এ ছিল; latest user decision-এ Support Tickets বাদ, তাই বর্তমান scope-এ implement করা হবে না।
+- **Public CMS:** `Service`, `Product`, `Tool`, `BlogPost`, `CaseStudy`, `ServiceArea`, `Category`.
+- **Workspace ও sales:** `User`, `ClientProfile`, `Lead`, `Opportunity`, `FollowUp`, `Todo`, `Task`, `Project`.
+- **Site identity:** `SiteSettings`.
 
-এই তালিকা পূর্ণ database schema নয়। Relationships, indexes, retention, file metadata, message/chat, client onboarding, leave, notification, audit, session, 2FA ও credential-vault models পরে নির্ধারণ/যোগ করতে হবে।
+Invite-এর প্রাথমিক অবস্থা `User` record-এ থাকে; public team পরিচিতিও `User`-এ রাখা হয়েছে। Public project enquiry আলাদা table নয়—নির্বাচিত service/product ও enquiry brief-সহ `Lead`-এ রাখা হবে। Project-এর team member ID এবং labeled asset link JSON/array field-এ থাকবে; আলাদা join table আপাতত নেই।
+
+### Sales contact lifecycle ও duplicate data policy
+
+- **Lead** হলো এখনও client না হওয়া prospect-এর একমাত্র contact record। Name, company, email/phone, location, source এবং sales notes এখানেই থাকে। একই email-এর জন্য আরেকটি ClientProfile তৈরি করা হবে না যতক্ষণ না deal জেতে।
+- **Opportunity** কেবল `leadId` অথবা `clientId` দিয়ে contact-কে নির্দেশ করবে। Contact name/email/phone opportunity-তে নতুন করে কপি করা হবে না; তালিকায় Lead/Client relation থেকে দেখানো হবে। Service-এর নাম `serviceId` থেকে আসবে; পুরোনো snapshot field শুধু legacy fallback হিসেবে থাকবে।
+- Opportunity `Closed Won` হলে একটি database transaction-এ একই email-এর ClientProfile খোঁজা/তৈরি হবে, prospect-এর প্রয়োজনীয় তথ্য সেখানে নেওয়া হবে, ওই Lead-এর সব Opportunity ও Follow-up ClientProfile-এ re-link হবে, এরপর Lead record মুছে যাবে। তাই won deal-এর পরে একই ব্যক্তি Lead ও Client দুই জায়গায় থাকবে না। Opportunity-র sales history থাকবে।
+- **ClientProfile**-এ business/client contact-এর canonical information এবং invitation/registration status থাকবে। Client invitation গ্রহণ না করা পর্যন্ত তার authentication User account তৈরি হবে না। Accept করলে User তৈরি হবে এবং ClientProfile-এর সঙ্গে link হবে; profile-এ থাকা client identity-কে User-এ আবার কপি করা হবে না।
+- `ClientProfile.email` phone-only Lead convert করার জন্য optional। Email না থাকলে invite পাঠানোর আগে ClientProfile-এ email দিতে হবে। Existing records-এর পুরোনো Opportunity snapshot columns nullable/legacy রাখা হয়েছে; conversion সেগুলো clear করে relation-কে authoritative করে।
+- Database record-এর `Closed Won` status update-এ conversion API atomic transaction ব্যবহার করে। তবে Lead/Opportunity create form-এ browser-preview storage এখনো আছে; database create/edit এবং client invitation acceptance আলাদা backend task। তাই বর্তমান preview form-কে database save হিসেবে ধরে নেওয়া যাবে না।
+
+Invoice, attendance, calendar, chat, email, notification, audit, session/auth-provider, password-reset, media library, task history, support ticket, screenshot capture এবং credential vault-এর table ইচ্ছাকৃতভাবে বাদ। পরে প্রয়োজন হলে নতুন migration-এ যোগ হবে। Rich text sanitize করা, role/client access enforce করা, task-এর একটিমাত্র assignee নিশ্চিত করা এবং array-তে থাকা ID-গুলোর বৈধতা server/service layer-এ যাচাই করতে হবে।
 
 ## 8. Technology ও architecture direction
 
 ### 8.1 Current project direction
 
 - Next.js App Router, React, TypeScript, Tailwind CSS.
-- Existing declared project dependencies include Auth.js/NextAuth, Prisma, MariaDB adapter, TanStack Query, Zustand, React Hook Form, Zod, Framer Motion, Lucide icons এবং GSAP/ScrollTrigger।
+- Existing project direction includes Auth.js/NextAuth, Prisma 7, the Neon PostgreSQL adapter, TanStack Query, Zustand, React Hook Form, Zod, Framer Motion, Lucide icons এবং GSAP/ScrollTrigger।
 - GSAP ScrollTrigger কেবল Homepage-এর work examples এবং workflow-এর নির্বাচিত item-এ। Reduced-motion preference মানতে হবে।
 - Public/static page data Server Component থেকে render করা যাবে; interactive feature-এ প্রয়োজন অনুযায়ী Client Component।
 
@@ -278,20 +276,21 @@ SRS-এ উল্লেখিত Prisma model/fields:
 - `src/app/(public)/`: Home, Services, Products, Tools, Blogs, project request.
 - `src/app/(dashboard)/`: protected role-based dashboard routes.
 - `src/app/api/`: authenticated/validated API route handlers.
-- `src/components/ui/`: reusable Button, Modal, Drawer, DataTable, StatsCard, StatusBadge, EmptyState, SkeletonLoader ইত্যাদি।
-- `src/components/shared/`: Sidebar, Topbar, RoleGuard, KanbanBoard, WorkDiary, reusable public sections ইত্যাদি।
-- `src/features/<module>/`: module-specific components, hooks ও types.
+- `src/components/ui/`: reusable action controls such as LiquidButton/ShimmerButton and compact visual primitives.
+- `src/components/shared/`: global dashboard/site shells and genuinely cross-feature controls only (DashboardShell, SiteHeader/Footer, ImageSourceField).
+- `src/components/public/`: reusable public page sections and editorial layouts.
+- `src/components/<feature>/`: feature-grouped components for authentication, CMS, dashboard, homepage, project requests, and team management. Avoid nested `components/` folders.
 - `src/services/`: centralized project/task/attendance API service layer.
 - `src/hooks/`: shared hooks যেমন useDebounce, usePagination, useRoleAccess, useRealtimeEvents.
 - `src/lib/`: Prisma, auth, validation ও utility configuration.
 - `src/config/constants.ts`: shared constants; secret/config values `.env` থেকে।
 
-বর্তমান folder structure এই target structure-এর সঙ্গে পুরোপুরি মিলে গেছে বলে ধরে নেওয়া যাবে না; নতুন module তৈরি করার সময় ধীরে ধীরে মিলিয়ে নিতে হবে।
+Feature-specific component কেন্দ্রীয় `src/components/<feature>/`-এ থাকবে; feature-এর logic ও data `src/features/<feature>/`-এ থাকবে। কোনো component folder-এর ভেতরে আরেকটি `components/` folder তৈরি করা হবে না। App route শুধু page composition ও metadata রাখবে; `components/shared/` feature form বা page রাখার জায়গা নয়।
 
 ### 8.3 Database, hosting ও integrations
 
-- Local database: MySQL/MariaDB অথবা PostgreSQL; কোনটি final হবে তা নিশ্চিত করতে হবে। Current package manifest-এ MariaDB adapter আছে।
-- Production target: Namecheap cPanel-এ Node.js application; database cPanel MySQL অথবা supported PostgreSQL। Hosting compatibility production deployment-এর আগে যাচাই করতে হবে।
+- Initial database/testing target: Neon PostgreSQL. The current Prisma schema uses PostgreSQL, so the hosting database must also support PostgreSQL unless the schema is deliberately migrated to another provider.
+- Production target: Namecheap cPanel-এ Node.js application; Neon বা অন্য PostgreSQL host ব্যবহার করা যাবে যদি hosting থেকে outbound database connection অনুমোদিত হয়। Production deployment-এর আগে provider/network compatibility যাচাই করতে হবে।
 - GitHub Issues API/Webhooks: project task sync।
 - Chrome Extension Manifest V3: timer, task/sales category selection এবং approved work-logging flow।
 - Real-time provider: Socket.io বা Pusher - SRS-এ alternative, এখনো final নয়।
@@ -348,7 +347,7 @@ SRS-এর পাঁচ ধাপের পরিকল্পনা:
 
 ## 12. Duplicate project-এ কাজ ও main project-এ নেওয়া
 
-এই workspace হলো main project-এর duplicate। এখানে code ও প্রয়োজনীয় manifest/lockfile পরিবর্তন review-এর জন্য তৈরি হবে। Package install, app run বা tests এখানে করা হবে না, যদি না user আলাদা করে বলেন।
+এই workspace হলো main project-এর duplicate। এখানে code ও manifest review-এর জন্য তৈরি হবে। এই database প্রস্তুতির সময় package install, app run বা tests করা হয়নি; `package-lock.json`-ও এখানে sync করা হয়নি। Main project-এ updated `package.json` কপি করার পর `npm install` চালালে সেখানে lockfile আপডেট হবে।
 
 এই project-এর current code GSAP/ScrollTrigger ব্যবহার করে; `package.json` ও `package-lock.json`-এ dependency declaration রাখতে হবে। Updated files main project-এ কপি করার পর main project root-এ:
 
@@ -358,3 +357,59 @@ npm run dev
 ```
 
 যদি package manifest/lockfile কপি না করা হয়, main project root-এ `npm install gsap` চালাতে হবে।
+
+## 13. Neon database পরীক্ষা ও table তৈরি
+
+এই duplicate-এ দুটি প্রস্তুতি আছে:
+
+- `GET /api/database-check` development-only connection check চালায়; এটি table বা record তৈরি করে না।
+- `/database-records` admin-only dashboard view-তে ১৬টি schema table-এর সব row দেখায়; `User` table-এ password hash ও invitation token বাদ থাকে। Projects, Tasks, Todo, Leads, এবং Opportunities-এর list-ও role অনুযায়ী database থেকে load হয়।
+- `prisma/schema.prisma` হলো PostgreSQL-এর canonical schema। App ও Prisma CLI—দুটিই `.env.local`-এর বিদ্যমান `DATABASE_URL` ব্যবহার করে; আলাদা `DIRECT_DATABASE_URL` লাগবে না।
+- `prisma/seed.ts` ১৬টি table-এর জন্য idempotent demo data যোগ করে; চারটি demo user-এর password hash করে সংরক্ষণ করে।
+
+প্রথমে main project-এ এই পরিবর্তনের ফাইলগুলো কপি করুন: `package.json`, `.gitignore`, শুধু `prisma/schema.prisma`, `prisma.config.ts`, `src/lib/database/prisma.ts`, `src/lib/database/neon.ts`, এবং database-check route। Main project-এর `prisma/migrations/0_init/` কপি করে replace বা delete করবেন না। এরপর main project root-এ Command Prompt খুলুন।
+
+### Neon connection string
+
+Neon Console-এ আলাদা testing project/branch নিন। আপনার বর্তমান `.env.local`-এ থাকা `DATABASE_URL`-ই ব্যবহার হবে; নতুন কোনো environment variable যোগ করতে হবে না:
+
+```env
+DATABASE_URL="আপনার_pooled_Neon_connection_string"
+```
+
+Connection string শুধু `.env.local`-এ রাখবেন; chat, Git বা browser code-এ দেবেন না। এই project-এর `.gitignore` `.env*` উপেক্ষা করে। Migration চালানোর সময় pooled URL-এ সমস্যা হলে একই `DATABASE_URL`-কে সাময়িকভাবে Neon-এর direct/unpooled URL দিয়ে বদলে migration command চালান, তারপর আগের pooled URL ফিরিয়ে দিন। এতে নতুন variable লাগে না।
+
+### বিদ্যমান table-গুলো কমানো
+
+আপনি আগের schema migration ইতিমধ্যে Neon-এ চালিয়েছেন। Main project-এ শুধু নতুন `prisma/schema.prisma` কপি করুন; আগে তৈরি করা `prisma/migrations/0_init/` এবং migration history মুছবেন না। Command Prompt-এ:
+
+```cmd
+npm install
+npm run db:validate
+npm run db:migrate:dev -- --create-only --name keep_core_workflow_tables
+```
+
+নতুন migration SQL খুলে দেখুন। বাদ দেওয়া table-গুলোর `DROP TABLE` থাকবে এবং সেই table-গুলোর data মুছে যাবে। সঠিক testing branch নিশ্চিত করে, SQL review ও দরকারি data backup করার পরেই apply করুন:
+
+```cmd
+npm run db:migrate:deploy
+npm run db:generate
+npm run db:migrate:status
+npm run db:seed
+```
+
+Seed কেবল testing branch-এ চালান। চারটি demo login-এর email হলো `admin@visionary.test`, `employee@visionary.test`, `sales@visionary.test`, `client@visionary.test`; password সবার `1234`। Seed upsert করে, existing records বা tables মুছে না। Login UI now authenticates against the seeded database through the server session routes.
+
+পরের schema পরিবর্তনেও আলাদা migration তৈরি ও review করে deploy করুন। `prisma migrate reset` চালাবেন না; এতে সব table/data মুছে যায়। `db push`-এর বদলে migration history বজায় রাখুন।
+
+Prisma 7-এ migration URL `prisma.config.ts` থেকে আসে; `migrate diff` schema থেকে SQL তৈরি করে এবং `migrate deploy` সেই versioned migration apply করে. [Prisma `migrate diff`](https://www.prisma.io/docs/cli/v7/migrate/diff), [Prisma `migrate deploy`](https://www.prisma.io/docs/cli/v7/migrate/deploy), [Prisma PostgreSQL/Neon](https://www.prisma.io/docs/orm/v7/core-concepts/supported-databases/postgresql)। Neon connection API-টি শুধু connectivity check; এটি schema create করে না. [Neon Next.js guide](https://neon.com/docs/guides/nextjs)।
+
+### Server-backed login
+
+Login uses `User` records from PostgreSQL and sets a signed, `HttpOnly` cookie. Add an `AUTH_SECRET` to `.env.local`; this is a session-signing secret, not another Neon connection string. Generate one in Command Prompt with:
+
+```cmd
+node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+```
+
+Then add the generated value as `AUTH_SECRET="..."`. Set the same environment variable through the hosting provider's secret settings before production. Never commit the secret. The seed credentials are for the private testing database only.

@@ -1,4 +1,4 @@
-import { TeamInvitationForm } from "@/components/shared/team-invitation-form";
+import { TeamInvitationForm } from "@/components/team/team-invitation-form";
 
 export const metadata = { title: "Invite a team member" };
 

@@ -1,8 +1,10 @@
 import { demoAccounts } from "@/features/authentication/demo-accounts";
 
 export type TeamRole = "Admin" | "Employee" | "Salesperson";
-export type TeamMemberStatus = "Active" | "Invitation pending";
+export type TeamMemberStatus = "Active" | "Invitation pending" | "On leave" | "Terminated";
 export type FollowUpChannel = "email" | "whatsapp";
+export type EmploymentType = "Full-time" | "Part-time" | "Contract" | "Internship";
+export type TeamMemberSocialLinks = { linkedin?: string; facebook?: string; github?: string; portfolio?: string };
 
 export type TeamMemberRecord = {
   id: string;
@@ -11,10 +13,15 @@ export type TeamMemberRecord = {
   email: string;
   personalEmail?: string;
   role: TeamRole;
+  employmentType?: EmploymentType;
   canManageSite: boolean;
   publicProfile: boolean;
   profileComplete: boolean;
   status: TeamMemberStatus;
+  removedAt?: string;
+  statusBeforeRemoval?: TeamMemberStatus;
+  skills?: string[];
+  socialLinks?: TeamMemberSocialLinks;
   username?: string;
   image?: string;
   phone?: string;
@@ -35,6 +42,7 @@ export const initialTeamMembers: TeamMemberRecord[] = demoAccounts
     title: account.jobTitle,
     email: account.email,
     role: account.role === "admin" ? "Admin" : account.role === "employee" ? "Employee" : "Salesperson",
+    employmentType: account.role === "admin" ? undefined : "Full-time",
     canManageSite: account.role === "admin",
     publicProfile: false,
     profileComplete: true,

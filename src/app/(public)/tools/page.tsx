@@ -1,7 +1,7 @@
 import { ArrowRight, Check, Compass, FileSearch, Lightbulb, ListChecks, Search, Sparkles } from "lucide-react";
 import Link from "next/link";
-import { PublicPageHero, SectionHeading, ClosingCallout } from "@/components/shared/public-page";
-import { ProjectScopePlanner } from "@/components/shared/project-scope-planner";
+import { PublicPageHero, SectionHeading, ClosingCallout } from "@/components/public/public-page";
+import { ProjectScopePlanner } from "@/components/project-requests/project-scope-planner";
 
 export const metadata = { title: "Tools" };
 

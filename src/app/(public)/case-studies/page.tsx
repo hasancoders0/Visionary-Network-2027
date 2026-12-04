@@ -1,5 +1,5 @@
 import { BriefcaseBusiness } from "lucide-react";
-import { CollectionPage } from "@/components/shared/public-content-pages";
+import { CollectionPage } from "@/components/public/public-content-pages";
 
 export const metadata = { title: "Case Studies" };
 

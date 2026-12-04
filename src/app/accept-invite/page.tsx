@@ -1,4 +1,4 @@
-import { InviteRegistrationForm } from "@/components/shared/invite-registration-form";
+import { InviteRegistrationForm } from "@/components/authentication/invite-registration-form";
 
 export const metadata = { title: "Accept invitation" };
 

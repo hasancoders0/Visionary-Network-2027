@@ -1,4 +1,4 @@
-import { TeamManagementPage } from "@/components/shared/team-management-page";
+import { TeamManagementPage } from "@/components/team/team-management-page";
 
 export const metadata = { title: "Team management" };
 

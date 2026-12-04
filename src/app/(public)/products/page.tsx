@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Blocks, Box, Code2, Layers3, Sparkles } from "lucide-react";
-import { PublicPageHero, SectionHeading, ClosingCallout } from "@/components/shared/public-page";
+import { PublicPageHero, SectionHeading, ClosingCallout } from "@/components/public/public-page";
 
 export const metadata = { title: "Products" };
 

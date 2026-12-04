@@ -1,6 +1,6 @@
 import { MapPin } from "lucide-react";
-import { CollectionEmptyState, PublicContentHero } from "@/components/shared/public-content-pages";
-import { ClosingCallout } from "@/components/shared/public-page";
+import { CollectionEmptyState, PublicContentHero } from "@/components/public/public-content-pages";
+import { ClosingCallout } from "@/components/public/public-page";
 
 export const metadata = { title: "Service Areas" };
 

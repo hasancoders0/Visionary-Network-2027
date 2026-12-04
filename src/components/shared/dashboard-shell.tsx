@@ -5,13 +5,15 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  Bell, BriefcaseBusiness, CalendarDays, CheckSquare, ChevronDown, ChevronRight,
+  Bell, BriefcaseBusiness, CalendarDays, CheckSquare, ChevronDown, ChevronRight, Database,
   Clock3, FileText, FolderKanban, LayoutDashboard, LogOut, Mail,
-  MapPin, Menu, MessageCircle, Newspaper, Package, Search, Settings,
+  ListTodo, MapPin, Menu, MessageCircle, Newspaper, Package, PanelLeftClose, PanelLeftOpen, Search, Settings,
   Tags, TrendingUp, Users, WalletCards, Wrench, X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { DEMO_SESSION_KEY, type DemoRole } from "@/features/authentication/demo-accounts";
+import { getMemberInitials } from "@/features/team/member-initials";
+import { loadTeamMembers } from "@/features/team/team-preview-store";
 
 type NavItem = { href: string; label: string; icon: LucideIcon };
 type NavGroup = { label: string; items: NavItem[] };
@@ -45,30 +47,24 @@ const siteManagement: NavGroup = {
 
 const roleNavigation: Record<DemoRole, NavGroup[]> = {
   admin: [
-    { label: "Workspace", items: [overview, { href: "/project-requests", label: "Project requests", icon: FileText }, { href: "/projects", label: "Projects", icon: FolderKanban }, { href: "/tasks", label: "Tasks", icon: CheckSquare }, { href: "/todo", label: "Personal todo", icon: CheckSquare }] },
+    { label: "Workspace", items: [overview, { href: "/project-requests", label: "Project requests", icon: FileText }, { href: "/projects", label: "Projects", icon: FolderKanban }, { href: "/tasks", label: "Tasks", icon: CheckSquare }, { href: "/todo", label: "Personal todo", icon: ListTodo }] },
     apps(),
     { label: "Business", items: [{ href: "/leads", label: "Leads", icon: TrendingUp }, { href: "/opportunities", label: "Opportunities", icon: BriefcaseBusiness }, { href: "/clients", label: "Clients", icon: Users }, { href: "/invoices", label: "Invoices", icon: WalletCards }, { href: "/time-tracker", label: "Time & attendance", icon: Clock3 }, { href: "/team-management", label: "Team management", icon: Users }] },
     siteManagement,
+    { label: "System", items: [{ href: "/database-records", label: "Database records", icon: Database }] },
   ],
   employee: [
-    { label: "Workspace", items: [overview, { href: "/projects", label: "My projects", icon: FolderKanban }, { href: "/tasks", label: "Assigned tasks", icon: CheckSquare }, { href: "/todo", label: "My todo", icon: CheckSquare }, { href: "/time-tracker", label: "Time & attendance", icon: Clock3 }] },
+    { label: "Workspace", items: [overview, { href: "/projects", label: "My projects", icon: FolderKanban }, { href: "/tasks", label: "Assigned tasks", icon: CheckSquare }, { href: "/todo", label: "My todo", icon: ListTodo }, { href: "/time-tracker", label: "Time & attendance", icon: Clock3 }] },
     apps(),
   ],
   salesperson: [
-    { label: "Sales workspace", items: [overview, { href: "/leads", label: "My leads", icon: TrendingUp }, { href: "/opportunities", label: "Opportunities", icon: BriefcaseBusiness }, { href: "/clients", label: "My clients", icon: Users }, { href: "/projects", label: "Converted projects", icon: FolderKanban }, { href: "/todo", label: "Follow-up todo", icon: CheckSquare }, { href: "/time-tracker", label: "Time & attendance", icon: Clock3 }] },
+    { label: "Sales workspace", items: [overview, { href: "/leads", label: "My leads", icon: TrendingUp }, { href: "/opportunities", label: "Opportunities", icon: BriefcaseBusiness }, { href: "/clients", label: "My clients", icon: Users }, { href: "/projects", label: "Converted projects", icon: FolderKanban }, { href: "/todo", label: "Follow-up todo", icon: ListTodo }, { href: "/time-tracker", label: "Time & attendance", icon: Clock3 }] },
     apps(),
   ],
   client: [
-    { label: "My workspace", items: [overview, { href: "/projects", label: "My projects", icon: FolderKanban }, { href: "/tasks", label: "Tasks", icon: CheckSquare }, { href: "/todo", label: "My Todo", icon: CheckSquare }, { href: "/invoices", label: "Invoices & payments", icon: WalletCards }, { href: "/work-diary", label: "Work diary", icon: Clock3 }] },
+    { label: "My workspace", items: [overview, { href: "/projects", label: "My projects", icon: FolderKanban }, { href: "/tasks", label: "Tasks", icon: CheckSquare }, { href: "/todo", label: "My Todo", icon: ListTodo }, { href: "/invoices", label: "Invoices & payments", icon: WalletCards }, { href: "/work-diary", label: "Work diary", icon: Clock3 }] },
     apps(false, false),
   ],
-};
-
-const roleDescriptions: Record<DemoRole, string> = {
-  admin: "Agency operations and team oversight",
-  employee: "Assigned delivery work and time tracking",
-  salesperson: "Leads, opportunities, and client follow-ups",
-  client: "Your projects, billing, and support",
 };
 
 const mobileRoutes: Record<DemoRole, string[]> = {
@@ -85,27 +81,42 @@ export function DashboardShell({ children }: DashboardShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [demoUser, setDemoUser] = useState<DemoUser | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
 
   useEffect(() => {
-    const stored = sessionStorage.getItem(DEMO_SESSION_KEY);
-    if (!stored) {
-      router.replace("/login");
-      return;
-    }
-    try {
+    setSidebarCollapsed(window.localStorage.getItem("visionary-sidebar-collapsed") === "true");
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function verifySession() {
+      try {
+      const response = await fetch("/api/auth/session", { cache: "no-store" });
+      const result = await response.json() as { user?: { role: string; email: string; name: string; title: string | null; canManageSite: boolean } | null };
+      if (!response.ok || !result.user) throw new Error("No server session");
+      const stored = sessionStorage.getItem(DEMO_SESSION_KEY);
+      if (!stored) throw new Error("No workspace session");
       const parsed = JSON.parse(stored) as Partial<DemoUser> & { baseRole?: string };
       if (!parsed.name || !parsed.label || !parsed.role || !(parsed.role in roleNavigation)) throw new Error("Invalid demo session");
+      if (parsed.email?.toLowerCase() !== result.user.email.toLowerCase() || parsed.role !== result.user.role.toLowerCase()) throw new Error("Session mismatch");
       const role = parsed.baseRole === "admin" ? "admin" : parsed.role as DemoRole;
-      const canManageSite = parsed.canManageSite === true;
+      const account = loadTeamMembers().find((member) => !member.removedAt && member.email.toLowerCase() === (parsed.email || "").toLowerCase());
+      if (account && account.status !== "Active") {
+        sessionStorage.removeItem(DEMO_SESSION_KEY);
+        router.replace("/login");
+        return;
+      }
+      const canManageSite = result.user.canManageSite;
       const quickMenuRoutes = [...(role === "salesperson" ? ["/tasks"] : []), "/my-follow-ups"];
       const allowedRoutes = [...roleNavigation[role].flatMap((group) => group.items.map((item) => item.href)), ...quickMenuRoutes, ...(role === "employee" && canManageSite ? siteManagement.items.map((item) => item.href) : []), "/profile", ...(role === "admin" ? ["/settings"] : [])];
       const canOpen = allowedRoutes.some((route) => pathname === route || pathname.startsWith(route + "/"));
       const defaultTitles: Record<DemoRole, string> = { admin: "Founder & CEO", employee: "Developer", salesperson: "Business Development", client: "Client" };
       const defaultLabels: Record<DemoRole, string> = { admin: "Administrator", employee: "Employee", salesperson: "Salesperson", client: "Client" };
-      const user = { name: parsed.name, label: parsed.baseRole === "admin" ? defaultLabels[role] : parsed.label, jobTitle: parsed.jobTitle || defaultTitles[role], role, email: parsed.email || "", personalEmail: parsed.personalEmail, canManageSite };
+      const user = { name: result.user.name || parsed.name, label: parsed.baseRole === "admin" ? defaultLabels[role] : parsed.label, jobTitle: result.user.title || defaultTitles[role], role, email: result.user.email, personalEmail: parsed.personalEmail, canManageSite };
+      if (cancelled) return;
       setDemoUser(user);
       sessionStorage.setItem(DEMO_SESSION_KEY, JSON.stringify(user));
       if (!canOpen) {
@@ -114,11 +125,38 @@ export function DashboardShell({ children }: DashboardShellProps) {
         return;
       }
       setAuthChecked(true);
-    } catch {
-      sessionStorage.removeItem(DEMO_SESSION_KEY);
-      router.replace("/login");
+      } catch {
+        if (cancelled) return;
+        sessionStorage.removeItem(DEMO_SESSION_KEY);
+        router.replace("/login");
+      }
     }
+    void verifySession();
+    return () => { cancelled = true; };
   }, [pathname, router]);
+
+  useEffect(() => {
+    const enforceAccountStatus = () => {
+      const stored = sessionStorage.getItem(DEMO_SESSION_KEY);
+      if (!stored) return;
+      try {
+        const parsed = JSON.parse(stored) as Partial<DemoUser>;
+        const account = loadTeamMembers().find((member) => !member.removedAt && member.email.toLowerCase() === (parsed.email || "").toLowerCase());
+        if (account && account.status !== "Active") {
+          sessionStorage.removeItem(DEMO_SESSION_KEY);
+          router.replace("/login");
+        }
+      } catch {
+        return;
+      }
+    };
+    window.addEventListener("storage", enforceAccountStatus);
+    window.addEventListener("visionary-account-updated", enforceAccountStatus);
+    return () => {
+      window.removeEventListener("storage", enforceAccountStatus);
+      window.removeEventListener("visionary-account-updated", enforceAccountStatus);
+    };
+  }, [router]);
 
   useEffect(() => {
     const refreshProfile = () => {
@@ -156,9 +194,16 @@ export function DashboardShell({ children }: DashboardShellProps) {
     };
   }, [mobileOpen, profileOpen]);
 
-  function signOut() {
+  async function signOut() {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
     sessionStorage.removeItem(DEMO_SESSION_KEY);
     router.replace("/login");
+  }
+
+  function toggleSidebar() {
+    const nextCollapsed = !sidebarCollapsed;
+    setSidebarCollapsed(nextCollapsed);
+    window.localStorage.setItem("visionary-sidebar-collapsed", String(nextCollapsed));
   }
 
   if (!authChecked || !demoUser) {
@@ -168,48 +213,51 @@ export function DashboardShell({ children }: DashboardShellProps) {
   const groups = demoUser.role === "employee" && demoUser.canManageSite ? [...roleNavigation.employee, siteManagement] : roleNavigation[demoUser.role];
   const allItems = groups.flatMap((group) => group.items);
   const quickNavItems = [...allItems, profileItem];
-  const current = allItems.find((item) => item.href === pathname) ?? allItems.find((item) => pathname.startsWith(item.href + "/")) ?? overview;
   const quickItems = mobileRoutes[demoUser.role].map((href) => quickNavItems.find((item) => item.href === href)).filter((item): item is NavItem => Boolean(item));
-  const initials = demoUser.name.split(" ").map((part) => part[0]).join("").slice(0, 2).toUpperCase();
+  const initials = getMemberInitials(demoUser.name);
 
-  const sidebar = (
-    <div className="flex h-full min-h-0 flex-col bg-white">
-      <div className="flex h-[76px] shrink-0 items-center justify-between border-b border-border px-5">
-        <Link href="/" aria-label="Visionary Network home"><Image src="/assets/logo.svg" alt="Visionary Network" width={850} height={270} className="h-10 w-auto" /></Link>
-        <button type="button" onClick={() => setMobileOpen(false)} aria-label="Close dashboard navigation" className="rounded-md p-2 text-slate-500 hover:bg-slate-50 lg:hidden"><X size={19} /></button>
+  const renderSidebar = (isMobile = false) => {
+    const collapsed = sidebarCollapsed && !isMobile;
+    return (
+      <div className="flex h-full min-h-0 flex-col bg-white">
+        <div className={`flex h-[76px] shrink-0 items-center border-b border-border ${collapsed ? "justify-center px-1" : "justify-between px-5"}`}>
+          <Link href="/" aria-label="Visionary Network home" className="shrink-0">
+            <Image src={collapsed ? "/assets/favicon.svg" : "/assets/logo.svg"} alt="Visionary Network" width={collapsed ? 64 : 850} height={collapsed ? 64 : 270} className={collapsed ? "size-8" : "h-10 w-auto"} />
+          </Link>
+          <button type="button" onClick={() => setMobileOpen(false)} aria-label="Close dashboard navigation" className="rounded-md p-2 text-slate-500 hover:bg-slate-50 lg:hidden"><X size={19} /></button>
+        </div>
+        <nav aria-label={`${demoUser.label} dashboard navigation`} className={`dashboard-sidebar-scroll min-h-0 flex-1 overflow-y-auto ${collapsed ? "space-y-3 px-2 py-4" : "space-y-5 px-3 py-5"}`}>
+          {groups.map((group, groupIndex) => <div key={group.label}>
+            {collapsed ? groupIndex > 0 && <div className="mx-auto mb-3 h-px w-8 bg-slate-100" /> : <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[.17em] text-slate-400">{group.label}</p>}
+            <div className="space-y-1">{group.items.map((item) => {
+              const Icon = item.icon;
+              const active = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href + "/"));
+              return <Link key={item.href} href={item.href} onClick={() => setMobileOpen(false)} aria-current={active ? "page" : undefined} aria-label={collapsed ? item.label : undefined} title={collapsed ? item.label : undefined} className={`flex items-center rounded-md py-2.5 text-[13px] font-semibold transition ${collapsed ? "justify-center px-2" : "gap-3 px-3"} ${active ? "bg-blue-50 text-primary" : "text-slate-600 hover:bg-slate-50 hover:text-slate-950"}`}>
+                <Icon size={17} strokeWidth={active ? 2.3 : 1.9} aria-hidden="true" /> <span className={collapsed ? "sr-only" : "flex-1"}>{item.label}</span>{active && !collapsed && <ChevronRight size={14} />}
+              </Link>;
+            })}</div>
+          </div>)}
+        </nav>
       </div>
-      <nav aria-label={`${demoUser.label} dashboard navigation`} className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 py-5">
-        {groups.map((group) => <div key={group.label}>
-          <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[.17em] text-slate-400">{group.label}</p>
-          <div className="space-y-1">{group.items.map((item) => {
-            const Icon = item.icon;
-            const active = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href + "/"));
-            return <Link key={item.href} href={item.href} onClick={() => setMobileOpen(false)} aria-current={active ? "page" : undefined} className={`flex items-center gap-3 rounded-md px-3 py-2.5 text-[13px] font-semibold transition ${active ? "bg-blue-50 text-primary" : "text-slate-600 hover:bg-slate-50 hover:text-slate-950"}`}>
-              <Icon size={17} strokeWidth={active ? 2.3 : 1.9} aria-hidden="true" /> <span className="flex-1">{item.label}</span>{active && <ChevronRight size={14} />}
-            </Link>;
-          })}</div>
-        </div>)}
-      </nav>
-    </div>
-  );
+    );
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 pb-20 lg:pb-0">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[272px] border-r border-border bg-white lg:block">{sidebar}</aside>
-      {mobileOpen && <div className="fixed inset-0 z-50 lg:hidden"><button type="button" aria-label="Close navigation overlay" onClick={() => setMobileOpen(false)} className="absolute inset-0 bg-slate-950/45" /><aside className="relative h-full w-[min(21rem,88vw)] shadow-2xl">{sidebar}</aside></div>}
-      <div className="min-h-screen lg:pl-[272px]">
+      <aside className={`fixed inset-y-0 left-0 z-30 hidden border-r border-border bg-white transition-[width] duration-200 lg:block ${sidebarCollapsed ? "w-[76px]" : "w-[272px]"}`}>{renderSidebar()}</aside>
+      {mobileOpen && <div className="fixed inset-0 z-50 lg:hidden"><button type="button" aria-label="Close navigation overlay" onClick={() => setMobileOpen(false)} className="absolute inset-0 bg-slate-950/45" /><aside className="relative h-full w-[min(21rem,88vw)] shadow-2xl">{renderSidebar(true)}</aside></div>}
+      <div className={`min-h-screen transition-[padding] duration-200 ${sidebarCollapsed ? "lg:pl-[76px]" : "lg:pl-[272px]"}`}>
         <header className="sticky top-0 z-20 flex h-[72px] items-center justify-between border-b border-border bg-white/95 px-4 backdrop-blur sm:px-7">
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2">
             <button type="button" onClick={() => setMobileOpen(true)} aria-label="Open dashboard navigation" className="rounded-md border border-border p-2.5 text-slate-600 lg:hidden"><Menu size={19} /></button>
-            <div className="min-w-0"><p className="hidden text-[10px] font-bold uppercase tracking-[.16em] text-slate-400 sm:block">{demoUser.label} workspace</p><h1 className="truncate font-heading text-base font-bold text-slate-900">{current.label}</h1></div>
+            <button type="button" onClick={toggleSidebar} aria-label={sidebarCollapsed ? "Expand sidebar" : "Minimize sidebar"} aria-pressed={sidebarCollapsed} title={sidebarCollapsed ? "Expand sidebar" : "Minimize sidebar"} className="hidden size-10 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 lg:inline-flex">{sidebarCollapsed ? <PanelLeftOpen size={20} strokeWidth={2} /> : <PanelLeftClose size={20} strokeWidth={2} />}</button>
+            <button type="button" aria-label="Search" className="hidden items-center gap-2 rounded-md border border-border bg-slate-50 px-3 py-2.5 text-xs text-slate-500 transition hover:border-primary/40 sm:flex"><Search size={15} /> Search <kbd className="rounded border border-border bg-white px-1.5 py-0.5 text-[10px]">Ctrl K</kbd></button>
           </div>
           <div className="flex items-center gap-2 sm:gap-3">
-            <p className="hidden max-w-56 truncate text-right text-xs text-slate-500 xl:block">{roleDescriptions[demoUser.role]}</p>
-            <button type="button" aria-label="Search" className="hidden items-center gap-2 rounded-md border border-border bg-slate-50 px-3 py-2 text-xs text-slate-500 transition hover:border-primary/40 sm:flex"><Search size={15} /> Search <kbd className="rounded border border-border bg-white px-1.5 py-0.5 text-[10px]">Ctrl K</kbd></button>
             <button type="button" aria-label="Notifications" className="relative rounded-md border border-border p-2.5 text-slate-600 hover:bg-slate-50"><Bell size={18} /><span className="absolute right-2 top-2 size-1.5 rounded-full bg-danger ring-2 ring-white" /></button>
             <div className="relative" data-profile-menu>
               <button type="button" aria-haspopup="menu" aria-expanded={profileOpen} onClick={() => setProfileOpen((open) => !open)} className="flex items-center gap-2 rounded-md border border-border bg-white p-1.5 pr-2.5 text-left transition hover:border-slate-300 hover:bg-slate-50 sm:gap-2.5 sm:pr-3">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-blue-100 to-emerald-100 text-xs font-extrabold text-primary ring-1 ring-blue-100">{initials}</span>
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-slate-700 text-xs font-extrabold text-white">{initials}</span>
                 <span className="hidden min-w-0 sm:block"><span className="block max-w-28 truncate text-xs font-bold text-slate-800">{demoUser.name}</span><span className="mt-0.5 block max-w-28 truncate text-[10px] text-slate-500">{demoUser.jobTitle}</span></span>
                 <ChevronDown size={14} className={`hidden text-slate-400 transition sm:block ${profileOpen ? "rotate-180" : ""}`} />
               </button>
@@ -226,7 +274,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
             </div>
           </div>
         </header>
-        <main className="mx-auto max-w-[1500px] p-4 pb-8 sm:p-7 lg:p-9 lg:pb-9">{children}</main>
+        <main className="dashboard-main mx-auto max-w-[1500px] p-4 pb-8 sm:p-7 lg:p-9 lg:pb-9">{children}</main>
       </div>
       <nav aria-label="Quick dashboard navigation" className="fixed inset-x-0 bottom-0 z-40 grid border-t border-slate-200 bg-white/95 px-1 pb-[env(safe-area-inset-bottom)] pt-1 shadow-[0_-8px_30px_-18px_rgba(15,23,42,.28)] backdrop-blur lg:hidden" style={{ gridTemplateColumns: `repeat(${quickItems.length}, minmax(0, 1fr))` }}>
         {quickItems.map((item) => { const Icon = item.icon; const active = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href + "/")); return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={`flex min-w-0 flex-col items-center gap-1 px-1 py-2 text-[9px] font-semibold ${active ? "text-primary" : "text-slate-500"}`}><Icon size={18} /><span className="w-full truncate text-center">{item.label}</span></Link>; })}

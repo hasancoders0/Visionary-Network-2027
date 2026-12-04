@@ -12,10 +12,10 @@ import {
   Sparkles,
 } from "lucide-react";
 import { blogPosts } from "@/data/blog-posts";
-import { ClosingCallout, SectionHeading } from "@/components/shared/public-page";
-import { PlatformShowcase } from "@/components/shared/platform-showcase";
-import { ScrollReveal } from "@/components/shared/scroll-reveal";
-import { HomepageScrollStory } from "@/components/shared/homepage-scroll-story";
+import { ClosingCallout, SectionHeading } from "@/components/public/public-page";
+import { PlatformShowcase } from "@/components/homepage/platform-showcase";
+import { ScrollReveal } from "@/components/homepage/scroll-reveal";
+import { HomepageScrollStory } from "@/components/homepage/homepage-scroll-story";
 import { LiquidButton } from "@/components/ui/liquid-button";
 import { ShimmerButton } from "@/components/ui/shimmer-button";
 

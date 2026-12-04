@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { DemoLoginForm } from "@/components/shared/demo-login-form";
+import { DemoLoginForm } from "@/components/authentication/demo-login-form";
 
 export const metadata: Metadata = {
   title: "Sign in",

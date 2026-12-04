@@ -1,4 +1,4 @@
-import { DashboardAppPage } from "@/components/shared/dashboard-app-pages";
+import { DashboardAppPage } from "@/components/dashboard/dashboard-app-pages";
 
 export const metadata = { title: "Calendar" };
 

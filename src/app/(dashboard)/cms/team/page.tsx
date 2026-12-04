@@ -1,4 +1,4 @@
-import { TeamProfileDirectory } from "@/components/shared/team-profile-directory";
+import { TeamProfileDirectory } from "@/components/team/team-profile-directory";
 
 export const metadata = { title: "Team profiles" };
 

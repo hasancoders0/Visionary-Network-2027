@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, BookOpenText, Clock3, Sparkles } from "lucide-react";
 import { blogPosts } from "@/data/blog-posts";
-import { SectionHeading, ClosingCallout } from "@/components/shared/public-page";
+import { SectionHeading, ClosingCallout } from "@/components/public/public-page";
 
 export const metadata = { title: "Insights" };
 

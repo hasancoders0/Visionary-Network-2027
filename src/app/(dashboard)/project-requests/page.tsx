@@ -1,4 +1,4 @@
-import { ProjectRequestReview } from "@/components/shared/project-request-review";
+import { ProjectRequestReview } from "@/components/project-requests/project-request-review";
 
 export const metadata = { title: "Project requests" };
 

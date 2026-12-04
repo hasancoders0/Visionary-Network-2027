@@ -1,5 +1,5 @@
 import { ArrowDown, Check, ClipboardList, MessageCircle, ShieldCheck, Sparkles } from "lucide-react";
-import { PublicInquiryForm } from "@/components/shared/public-inquiry-form";
+import { PublicInquiryForm } from "@/components/project-requests/public-inquiry-form";
 
 export const metadata = { title: "Service and product enquiry" };
 

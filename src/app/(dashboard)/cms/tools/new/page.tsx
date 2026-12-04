@@ -1,4 +1,4 @@
-import { CmsRecordEditorForm } from "@/components/shared/cms-record-editor-form";
+import { CmsRecordEditorForm } from "@/components/cms/cms-record-editor-form";
 
 export const metadata = { title: "Add Tool Card" };
 

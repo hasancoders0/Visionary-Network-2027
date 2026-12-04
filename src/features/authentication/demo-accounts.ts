@@ -19,7 +19,7 @@ export const demoAccounts: DemoAccount[] = [
     name: "Alex Morgan",
     jobTitle: "Founder & CEO",
     email: "admin@visionary.test",
-    password: "Admin@123",
+    password: "1234",
     description: "Manage workspace, clients, and team activity",
   },
   {
@@ -28,7 +28,7 @@ export const demoAccounts: DemoAccount[] = [
     name: "Sam Taylor",
     jobTitle: "Developer",
     email: "employee@visionary.test",
-    password: "Employee@123",
+    password: "1234",
     description: "Review assigned projects, tasks, and work hours",
   },
   {
@@ -37,7 +37,7 @@ export const demoAccounts: DemoAccount[] = [
     name: "Casey Jordan",
     jobTitle: "Business Development",
     email: "sales@visionary.test",
-    password: "Sales@123",
+    password: "1234",
     description: "Manage leads, opportunities, and follow-ups",
   },
   {
@@ -46,7 +46,7 @@ export const demoAccounts: DemoAccount[] = [
     name: "Jordan Lee",
     jobTitle: "Client",
     email: "client@visionary.test",
-    password: "Client@123",
+    password: "1234",
     description: "Follow project progress, invoices, and shared updates",
   },
 ];

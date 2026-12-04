@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>V-Net Time Tracker</title>
+    <link rel="icon" type="image/png" href="icons/icon-16.png" />
+    <link rel="stylesheet" href="sidepanel.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header class="topline" id="accountHeader" hidden>
+        <div class="profile-summary">
+          <span class="avatar-fallback" id="userInitials" aria-hidden="true"></span>
+          <div class="profile-copy">
+            <strong id="userName"></strong>
+            <span id="userTitle"></span>
+          </div>
+        </div>
+        <button class="sign-out" id="signOutButton" type="button">Log out</button>
+      </header>
+
+      <section class="login-card" id="loginView" hidden>
+        <span class="eyebrow">SIGN IN</span>
+        <h1>Connect your account</h1>
+        <p class="muted">Sign in with your Visionary Network account.</p>
+        <form id="loginForm">
+          <label for="apiUrl">App address</label>
+          <input id="apiUrl" type="url" value="http://localhost:3000" required autocomplete="url" />
+          <label for="identity">Email or username</label>
+          <input id="identity" type="text" required autocomplete="username" />
+          <label for="password">Password</label>
+          <input id="password" type="password" required autocomplete="current-password" />
+          <button class="button primary login-button" id="loginButton" type="submit">Sign in</button>
+        </form>
+        <p class="login-note">Your password is sent to your app server for verification and is not saved here.</p>
+      </section>
+
+      <div id="trackerView" hidden>
+        <section id="projectListView" class="project-list-view">
+          <div class="section-heading">
+            <h1>Active projects</h1>
+            <p>Choose a project to view its tracker.</p>
+          </div>
+          <div class="project-table">
+            <div class="project-table-head"><span>Project</span><span>Status</span></div>
+            <div id="projectRows"></div>
+            <p id="noProjects" class="empty-projects" hidden>No active projects are assigned to you.</p>
+          </div>
+        </section>
+
+        <section id="projectDetailView" class="project-detail-view" hidden>
+          <div class="project-detail-heading">
+            <button id="backProjects" class="back-button" type="button" aria-label="Back to active projects">←</button>
+            <div class="detail-title"><h1 id="detailProjectName"></h1></div>
+          </div>
+
+          <section class="session-card">
+            <div class="session-topline">
+              <div><span class="eyebrow">CURRENT SESSION</span><strong class="session-time" id="currentSession">0h 00m</strong></div>
+              <label class="tracking-control"><span id="onlineStatus">Offline</span><input type="checkbox" id="trackingToggle" aria-label="Start or stop tracking" /><span class="switch" aria-hidden="true"></span></label>
+            </div>
+            <div class="period-stats">
+              <div><span class="eyebrow">TODAY</span><strong id="todayTotal">0h 00m</strong></div>
+              <div><span class="eyebrow">THIS WEEK</span><strong id="weekTotal">0h 00m</strong></div>
+            </div>
+          </section>
+
+          <label class="work-note-label" for="workNote">What are you working on?</label>
+          <textarea id="workNote" class="work-note" rows="3" placeholder="Add a short note about your current work"></textarea>
+
+          <section class="capture-card">
+            <div class="capture-heading"><span>Latest screen capture</span><time id="captureTime"></time></div>
+            <img id="latestCapture" alt="Latest screenshot for this project" hidden />
+            <div id="captureEmpty" class="capture-empty"><span class="capture-placeholder" aria-hidden="true">▣</span><span>No captures yet</span></div>
+          </section>
+
+          <button id="viewDiaryButton" class="diary-button" type="button">View work diary <span aria-hidden="true">↗</span></button>
+        </section>
+        <div class="message" id="message" role="status" aria-live="polite"></div>
+        <footer class="capture-preferences">
+          <label for="captureSource">Permission</label>
+          <select id="captureSource" aria-label="Screenshot capture permission">
+            <option value="screen">Full Screen</option>
+            <option value="tab">Current Browser</option>
+          </select>
+          <span>Screenshots are stored on this device</span>
+        </footer>
+      </div>
+    </main>
+    <script src="sidepanel.js"></script>
+  </body>
+</html>

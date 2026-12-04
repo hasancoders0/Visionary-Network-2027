@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, Clock3 } from "lucide-react";
 import { blogPosts } from "@/data/blog-posts";
-import { ClosingCallout } from "@/components/shared/public-page";
+import { ClosingCallout } from "@/components/public/public-page";
 
 type ArticlePageProps = {
   params: Promise<{ slug: string }>;

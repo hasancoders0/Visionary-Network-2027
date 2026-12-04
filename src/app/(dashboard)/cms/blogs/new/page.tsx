@@ -1,4 +1,4 @@
-import { BlogPostEditorForm } from "@/components/shared/blog-post-editor-form";
+import { BlogPostEditorForm } from "@/components/cms/blog-post-editor-form";
 
 export const metadata = { title: "Create Blog Post" };
 

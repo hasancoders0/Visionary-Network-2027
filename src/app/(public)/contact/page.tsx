@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowUpRight, BriefcaseBusiness, MessageCircle } from "lucide-react";
-import { PublicContentHero } from "@/components/shared/public-content-pages";
+import { PublicContentHero } from "@/components/public/public-content-pages";
 
 export const metadata = { title: "Contact" };
 

@@ -1,4 +1,4 @@
-import { EditorialPage, PolicyDraftNotice } from "@/components/shared/public-content-pages";
+import { EditorialPage, PolicyDraftNotice } from "@/components/public/public-content-pages";
 
 export const metadata = { title: "Payment Policy" };
 

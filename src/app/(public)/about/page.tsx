@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Code2, Compass, Layers3, Search } from "lucide-react";
-import { PublicContentHero, SimpleContactPanel } from "@/components/shared/public-content-pages";
+import { PublicContentHero, SimpleContactPanel } from "@/components/public/public-content-pages";
 
 export const metadata = { title: "About" };
 

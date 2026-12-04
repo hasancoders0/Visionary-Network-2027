@@ -2,60 +2,16 @@ import {
   ArrowRight,
   BarChart3,
   Check,
-  Code2,
   Globe2,
-  MapPin,
   Search,
   Smartphone,
   Workflow,
 } from "lucide-react";
 import Link from "next/link";
-import { PublicPageHero, SectionHeading, ClosingCallout } from "@/components/shared/public-page";
+import { PublicPageHero, SectionHeading, ClosingCallout } from "@/components/public/public-page";
+import { publicServices } from "@/data/public-services";
 
 export const metadata = { title: "Services" };
-
-const services = [
-  {
-    icon: Code2,
-    number: "01",
-    title: "Custom web applications",
-    description: "Purpose-built software for the workflows that make your business unique.",
-    details: ["Product discovery and planning", "Responsive user interfaces", "Secure application workflows"],
-    tone: "blue",
-  },
-  {
-    icon: Globe2,
-    number: "02",
-    title: "Website design & development",
-    description: "Fast, accessible websites that explain your offer and guide visitors to a clear next step.",
-    details: ["Brand-led page design", "Mobile-first development", "Content and conversion structure"],
-    tone: "green",
-  },
-  {
-    icon: Search,
-    number: "03",
-    title: "Search engine optimization",
-    description: "A practical search foundation that helps relevant audiences discover your business.",
-    details: ["Technical and on-page review", "Search intent and content planning", "Measurement and ongoing improvements"],
-    tone: "amber",
-  },
-  {
-    icon: MapPin,
-    number: "04",
-    title: "Local SEO",
-    description: "Help nearby customers understand your services, locations, and how to reach you.",
-    details: ["Local presence review", "Location and service page planning", "Business information consistency"],
-    tone: "violet",
-  },
-  {
-    icon: BarChart3,
-    number: "05",
-    title: "Digital marketing",
-    description: "Thoughtful campaigns and useful content built around your goals and audience.",
-    details: ["Campaign planning", "Landing page and content support", "Performance review and next steps"],
-    tone: "sky",
-  },
-];
 
 const toneClasses: Record<string, string> = {
   blue: "bg-blue-50 text-blue-600",
@@ -104,7 +60,7 @@ export default function ServicesPage() {
         <div className="mx-auto max-w-7xl">
           <SectionHeading eyebrow="What we can help with" title="Practical expertise, shaped around your goals." description="Start with one priority. Add more when the next step is clear." />
           <div className="mt-10 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {services.map((service) => {
+            {publicServices.map((service) => {
               const Icon = service.icon;
               return (
                 <article key={service.number} className="group rounded-md border border-border bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-blue-200 hover:shadow-xl hover:shadow-blue-950/5">

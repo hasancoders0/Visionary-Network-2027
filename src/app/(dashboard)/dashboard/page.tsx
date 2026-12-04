@@ -1,4 +1,4 @@
-import { RoleDashboardHome } from "@/components/shared/role-dashboard-home";
+import { RoleDashboardHome } from "@/components/dashboard/role-dashboard-home";
 
 export const metadata = { title: "Dashboard" };
 

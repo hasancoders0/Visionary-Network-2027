@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { DashboardModulePage } from "@/components/shared/dashboard-module-page";
+import { DashboardModulePage } from "@/components/dashboard/dashboard-module-page";
 
 const modules: Record<string, { title: string; description: string }> = {
   "project-requests": { title: "Project Requests", description: "Review incoming project briefs, requirements, budgets, and attachments before qualifying them as a lead or project." },

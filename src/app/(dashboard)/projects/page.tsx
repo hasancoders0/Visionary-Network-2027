@@ -1,3 +1,3 @@
-import { DashboardModulePage } from "@/components/shared/dashboard-module-page";
+import { WorkspaceRecordsPage } from "@/components/dashboard/workspace-records";
 export const metadata = { title: "Projects" };
-export default function ProjectsPage() { return <DashboardModulePage title="Projects" />; }
+export default function ProjectsPage() { return <WorkspaceRecordsPage module="projects" />; }

@@ -1,0 +1,810 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  ADMIN
+  EMPLOYEE
+  SALESPERSON
+  CLIENT
+}
+
+enum UserStatus {
+  INVITED
+  ACTIVE
+  ON_LEAVE
+  TERMINATED
+  DISABLED
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERNSHIP
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  EXPIRED
+  REVOKED
+}
+
+enum FollowUpChannel {
+  EMAIL
+  WHATSAPP
+}
+
+enum ClientRegistrationStatus {
+  UNREGISTERED
+  INVITED
+  REGISTERED
+  ARCHIVED
+}
+
+enum ContentType {
+  BLOG
+  SERVICE
+  PRODUCT
+  TOOL
+  CASE_STUDY
+  SERVICE_AREA
+}
+
+enum ContentStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ProjectStatus {
+  PLANNING
+  IN_PROGRESS
+  REVISIONS
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+enum BudgetType {
+  FIXED_PRICE
+  HOURLY
+  RETAINER
+  NO_BUDGET
+}
+
+enum CurrencyCode {
+  USD
+  EUR
+  GBP
+  BDT
+  AED
+}
+
+enum TaskStatus {
+  BACKLOG
+  TODO
+  IN_PROGRESS
+  IN_REVIEW
+  DONE
+  NOT_PLANNED
+  DUPLICATE
+  CANCELLED
+}
+
+enum TaskPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum WorkSessionSource {
+  TRACKED
+  MANUAL
+}
+
+enum TodoStatus {
+  OPEN
+  DONE
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  UNQUALIFIED
+  CONVERTED
+}
+
+enum OpportunityStage {
+  DISCOVERY
+  PROPOSAL_SENT
+  NEGOTIATION
+  CLOSED_WON
+  CLOSED_LOST
+}
+
+enum FollowUpStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+  SENT
+  FAILED
+}
+
+/// Shared account identity: credentials, login address, role, and invitation lifecycle only.
+model User {
+  id                    String          @id @default(uuid()) @db.Uuid
+  email                 String?         @unique
+  emailVerified         DateTime?       @db.Timestamptz(6)
+  username              String?         @unique
+  passwordHash          String?         @db.Text
+  role                  UserRole        @default(CLIENT)
+  status                UserStatus      @default(ACTIVE)
+  invitationStatus      InvitationStatus?
+  invitationTokenHash   String?         @unique
+  invitationExpiresAt   DateTime?       @db.Timestamptz(6)
+  invitationAcceptedAt  DateTime?       @db.Timestamptz(6)
+  invitedById           String?         @db.Uuid
+  activeExtensionSessionId String?       @db.Uuid
+  activeExtensionSessionExpiresAt DateTime? @db.Timestamptz(6)
+  createdAt             DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime        @updatedAt @db.Timestamptz(6)
+
+  adminProfile          AdminProfile?
+  employeeProfile       EmployeeProfile?
+  salespersonProfile    SalespersonProfile?
+  clientProfile         ClientProfile?
+  projectAssignments    ProjectAssignment[] @relation("ProjectAssignmentUser")
+  workSessions          WorkSession[]
+  assignmentsCreated    ProjectAssignment[] @relation("ProjectAssignmentCreator")
+  assignmentsEnded      ProjectAssignment[] @relation("ProjectAssignmentEnder")
+  manualWorkEntriesCreated ProjectManualWorkEntry[] @relation("ProjectManualWorkEntryCreator")
+  manualWorkEntriesUpdated ProjectManualWorkEntry[] @relation("ProjectManualWorkEntryUpdater")
+  invitedBy             User?           @relation("UserInviter", fields: [invitedById], references: [id], onDelete: SetNull)
+  invitedUsers          User[]          @relation("UserInviter")
+  blogPosts             BlogPost[]      @relation("BlogAuthor")
+  projectsCreated       Project[]       @relation("ProjectCreator")
+  tasksCreated          Task[]          @relation("TaskCreator")
+  tasksAssigned         Task[]          @relation("TaskUserAssignee")
+  taskAssignments       TaskAssignment[]
+  taskComments          TaskComment[]
+  todos                 Todo[]
+  leadsOwned            Lead[]          @relation("LeadOwner")
+  opportunitiesCreated  Opportunity[]   @relation("OpportunityCreator")
+  opportunitiesOwned    Opportunity[]   @relation("OpportunityOwner")
+  followUpsCreated      FollowUp[]      @relation("FollowUpCreator")
+  followUpsOwned        FollowUp[]      @relation("FollowUpOwner")
+
+  @@index([role, status])
+  @@index([invitedById])
+}
+
+/// Administrator-specific personal and workspace profile; keyed by the shared User identity.
+model AdminProfile {
+  userId             String   @id @db.Uuid
+  name               String?
+  image              String?  @db.Text
+  businessEmail      String?  @unique
+  title              String?
+  canManageSite      Boolean  @default(true)
+  phone              String?
+  location           String?
+  bio                String?  @db.Text
+  website            String?  @db.Text
+  linkedinUrl        String?  @db.Text
+  facebookUrl        String?  @db.Text
+  githubUrl          String?  @db.Text
+  portfolioUrl       String?  @db.Text
+  skills             String[] @default([])
+  publicIntroduction String?  @db.Text
+  publicVisible      Boolean  @default(false)
+  publicSortOrder    Int      @default(0)
+  createdAt          DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([publicVisible, publicSortOrder])
+}
+
+/// Employee-specific personal, employment, and public profile; keyed by the shared User identity.
+model EmployeeProfile {
+  userId             String          @id @db.Uuid
+  name               String?
+  image              String?         @db.Text
+  businessEmail      String?         @unique
+  title              String?
+  employmentType     EmploymentType?
+  canManageSite      Boolean         @default(false)
+  phone              String?
+  location           String?
+  bio                String?         @db.Text
+  website            String?         @db.Text
+  linkedinUrl        String?         @db.Text
+  facebookUrl        String?         @db.Text
+  githubUrl          String?         @db.Text
+  portfolioUrl       String?         @db.Text
+  skills             String[]        @default([])
+  publicIntroduction String?         @db.Text
+  publicVisible      Boolean         @default(false)
+  publicSortOrder    Int             @default(0)
+  createdAt          DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime        @updatedAt @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([publicVisible, publicSortOrder])
+}
+
+/// Salesperson-specific personal, follow-up, and public profile; keyed by the shared User identity.
+model SalespersonProfile {
+  userId             String          @id @db.Uuid
+  name               String?
+  image              String?         @db.Text
+  businessEmail      String?         @unique
+  title              String?
+  employmentType     EmploymentType?
+  phone              String?
+  location           String?
+  bio                String?         @db.Text
+  website            String?         @db.Text
+  linkedinUrl        String?         @db.Text
+  facebookUrl        String?         @db.Text
+  githubUrl          String?         @db.Text
+  portfolioUrl       String?         @db.Text
+  skills             String[]        @default([])
+  followUpChannel    FollowUpChannel @default(EMAIL)
+  whatsappLink       String?         @db.Text
+  publicIntroduction String?         @db.Text
+  publicVisible      Boolean         @default(false)
+  publicSortOrder    Int             @default(0)
+  createdAt          DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime        @updatedAt @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([publicVisible, publicSortOrder])
+}
+
+/// Client contact and company data. A client may exist before a login account is invited.
+model ClientProfile {
+  id                 String                   @id @default(uuid()) @db.Uuid
+  userId             String?                  @unique @db.Uuid
+  fullName           String
+  // Canonical business contact email. It may be empty until a phone-only lead is converted.
+  // A registered client's sign-in email remains on User.
+  email              String?                  @unique
+  companyName        String?
+  phone              String?
+  location           String?
+  source             String?
+  registrationStatus ClientRegistrationStatus @default(UNREGISTERED)
+  whatsappNumber     String?
+  whatsappConsentAt  DateTime?                @db.Timestamptz(6)
+  createdAt          DateTime                 @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime                 @updatedAt @db.Timestamptz(6)
+
+  user                  User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  projects              Project[]
+  tasksAssigned         Task[]        @relation("TaskClientAssignee")
+  leadsConverted        Lead[]        @relation("LeadConvertedClient")
+  opportunities         Opportunity[] @relation("OpportunityClient")
+  opportunitiesConverted Opportunity[] @relation("OpportunityConvertedClient")
+  followUps             FollowUp[]    @relation("FollowUpContactClient")
+
+  @@index([companyName])
+  @@index([registrationStatus])
+}
+
+model SiteSettings {
+  id                    String   @id @default("default")
+  siteTitle             String
+  tagline               String?
+  defaultSeoTitle       String?
+  defaultSeoDescription String?  @db.Text
+  publicContact         Json?    @db.JsonB
+  socialLinks           Json?    @db.JsonB
+  updatedAt             DateTime @updatedAt @db.Timestamptz(6)
+}
+
+model Category {
+  id           String      @id @default(uuid()) @db.Uuid
+  contentType  ContentType
+  name         String
+  slug         String
+  description  String?     @db.Text
+  isVisible    Boolean     @default(true)
+  sortOrder    Int         @default(0)
+  createdAt    DateTime    @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime    @updatedAt @db.Timestamptz(6)
+
+  blogs        BlogPost[]
+  services     Service[]
+  products     Product[]
+  tools        Tool[]
+  caseStudies  CaseStudy[]
+  serviceAreas ServiceArea[]
+
+  @@unique([contentType, slug])
+  @@index([contentType, isVisible, sortOrder])
+}
+
+model Service {
+  id              String        @id @default(uuid()) @db.Uuid
+  categoryId      String?       @db.Uuid
+  title           String
+  slug            String        @unique
+  summary         String        @db.Text
+  descriptionHtml String        @db.Text
+  thumbnailUrl    String?       @db.Text
+  thumbnailAlt    String?       @db.Text
+  gallery         Json?         @db.JsonB
+  packages        Json          @db.JsonB
+  faqs            Json?         @db.JsonB
+  requirements    Json?         @db.JsonB
+  tags            String[]      @default([])
+  metaTitle       String?
+  metaDescription String?       @db.Text
+  primaryKeyword  String?
+  status          ContentStatus @default(DRAFT)
+  publishedAt     DateTime?     @db.Timestamptz(6)
+  createdAt       DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime      @updatedAt @db.Timestamptz(6)
+
+  category      Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  products      Product[]
+  projects      Project[]
+  opportunities Opportunity[]
+  leads         Lead[]
+
+  @@index([status, publishedAt])
+  @@index([categoryId, status])
+}
+
+model Product {
+  id              String        @id @default(uuid()) @db.Uuid
+  categoryId      String?       @db.Uuid
+  serviceId       String?       @db.Uuid
+  title           String
+  slug            String        @unique
+  summary         String        @db.Text
+  descriptionHtml String?       @db.Text
+  thumbnailUrl    String?       @db.Text
+  thumbnailAlt    String?       @db.Text
+  gallery         Json?         @db.JsonB
+  price           Decimal?      @db.Decimal(12, 2)
+  currency        CurrencyCode?
+  externalUrl     String?       @db.Text
+  tags            String[]      @default([])
+  metaTitle       String?
+  metaDescription String?       @db.Text
+  primaryKeyword  String?
+  status          ContentStatus @default(DRAFT)
+  publishedAt     DateTime?     @db.Timestamptz(6)
+  createdAt       DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime      @updatedAt @db.Timestamptz(6)
+
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  service  Service?  @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  leads    Lead[]
+
+  @@index([status, publishedAt])
+  @@index([categoryId, status])
+}
+
+model Tool {
+  id              String        @id @default(uuid()) @db.Uuid
+  categoryId      String?       @db.Uuid
+  title           String
+  slug            String        @unique
+  summary         String        @db.Text
+  thumbnailUrl    String?       @db.Text
+  thumbnailAlt    String?       @db.Text
+  externalUrl     String        @db.Text
+  metaTitle       String?
+  metaDescription String?       @db.Text
+  status          ContentStatus @default(DRAFT)
+  publishedAt     DateTime?     @db.Timestamptz(6)
+  createdAt       DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime      @updatedAt @db.Timestamptz(6)
+
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@index([status, publishedAt])
+}
+
+model BlogPost {
+  id              String        @id @default(uuid()) @db.Uuid
+  categoryId      String?       @db.Uuid
+  authorId        String?       @db.Uuid
+  title           String
+  slug            String        @unique
+  excerpt         String?       @db.Text
+  thumbnailUrl    String?       @db.Text
+  thumbnailAlt    String?       @db.Text
+  contentHtml     String        @db.Text
+  contentBlocks   Json?         @db.JsonB
+  tags            String[]      @default([])
+  featured        Boolean       @default(false)
+  metaTitle       String?
+  metaDescription String?       @db.Text
+  primaryKeyword  String?
+  status          ContentStatus @default(DRAFT)
+  publishedAt     DateTime?     @db.Timestamptz(6)
+  createdAt       DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime      @updatedAt @db.Timestamptz(6)
+
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  author   User?     @relation("BlogAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([status, publishedAt])
+  @@index([categoryId, status])
+  @@index([authorId])
+}
+
+model CaseStudy {
+  id                String        @id @default(uuid()) @db.Uuid
+  categoryId        String?       @db.Uuid
+  title             String
+  slug              String        @unique
+  clientDisplayName String?
+  clientApproved    Boolean       @default(false)
+  challenge         String        @db.Text
+  approach          String        @db.Text
+  deliveredWork     String        @db.Text
+  approvedOutcome   String?       @db.Text
+  thumbnailUrl      String?       @db.Text
+  thumbnailAlt      String?       @db.Text
+  gallery           Json?         @db.JsonB
+  tags              String[]      @default([])
+  metaTitle         String?
+  metaDescription   String?       @db.Text
+  status            ContentStatus @default(DRAFT)
+  publishedAt       DateTime?     @db.Timestamptz(6)
+  createdAt         DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime      @updatedAt @db.Timestamptz(6)
+
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@index([status, publishedAt])
+}
+
+model ServiceArea {
+  id               String        @id @default(uuid()) @db.Uuid
+  categoryId       String?       @db.Uuid
+  name             String
+  slug             String        @unique
+  country          String
+  region           String?
+  city             String?
+  introduction     String        @db.Text
+  contentHtml      String?       @db.Text
+  thumbnailUrl     String?       @db.Text
+  thumbnailAlt     String?       @db.Text
+  metaTitle        String?
+  metaDescription  String?       @db.Text
+  primaryKeyword   String?
+  status           ContentStatus @default(DRAFT)
+  coverageVerified Boolean       @default(false)
+  serviceIds       String[]      @default([])
+  publishedAt      DateTime?     @db.Timestamptz(6)
+  createdAt        DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime      @updatedAt @db.Timestamptz(6)
+
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@index([status, coverageVerified])
+  @@index([country, region, city])
+}
+
+model Lead {
+  id                  String     @id @default(uuid()) @db.Uuid
+  ownerId             String     @db.Uuid
+  convertedClientId   String?    @db.Uuid
+  requestedServiceId  String?    @db.Uuid
+  requestedProductId  String?    @db.Uuid
+  contactName         String
+  companyName         String?
+  email               String?
+  phone               String?
+  location            String?
+  source              String?
+  inquiryBrief        String?    @db.Text
+  notesHtml           String?    @db.Text
+  status              LeadStatus @default(NEW)
+  createdAt           DateTime   @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime   @updatedAt @db.Timestamptz(6)
+
+  owner            User          @relation("LeadOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  convertedClient  ClientProfile? @relation("LeadConvertedClient", fields: [convertedClientId], references: [id], onDelete: SetNull)
+  requestedService Service?      @relation(fields: [requestedServiceId], references: [id], onDelete: SetNull)
+  requestedProduct Product?      @relation(fields: [requestedProductId], references: [id], onDelete: SetNull)
+  opportunities    Opportunity[]
+  followUps        FollowUp[]
+
+  @@index([ownerId, status])
+  @@index([email])
+  @@index([companyName])
+}
+
+model Opportunity {
+  id                String           @id @default(uuid()) @db.Uuid
+  leadId            String?          @db.Uuid
+  clientId          String?          @db.Uuid
+  convertedClientId String?          @db.Uuid
+  serviceId         String?          @db.Uuid
+  createdById       String           @db.Uuid
+  ownerId           String           @db.Uuid
+  // Legacy display fallbacks only. New records should read contact/service data through relations.
+  contactNameSnapshot  String?
+  companySnapshot      String?
+  contactEmailSnapshot String?
+  contactPhoneSnapshot String?
+  serviceTypeSnapshot  String?
+  estimatedValue    Decimal          @db.Decimal(12, 2)
+  currency          CurrencyCode     @default(USD)
+  stage             OpportunityStage @default(DISCOVERY)
+  notesHtml         String?          @db.Text
+  createdAt         DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime         @updatedAt @db.Timestamptz(6)
+
+  lead            Lead?         @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  client          ClientProfile? @relation("OpportunityClient", fields: [clientId], references: [id], onDelete: SetNull)
+  convertedClient ClientProfile? @relation("OpportunityConvertedClient", fields: [convertedClientId], references: [id], onDelete: SetNull)
+  service         Service?      @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  createdBy       User          @relation("OpportunityCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  owner           User          @relation("OpportunityOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  followUps       FollowUp[]
+  project         Project?
+
+  @@index([ownerId, stage])
+  @@index([leadId])
+  @@index([clientId])
+  @@index([stage, updatedAt])
+}
+
+model Project {
+  id                  String      @id @default(uuid()) @db.Uuid
+  projectNumber       Int         @unique @default(autoincrement())
+  clientId            String      @db.Uuid
+  serviceId           String?     @db.Uuid
+  createdById         String      @db.Uuid
+  opportunityId       String?     @unique @db.Uuid
+  name                String
+  serviceTypeSnapshot String?
+  status              ProjectStatus @default(PLANNING)
+  budgetType          BudgetType  @default(NO_BUDGET)
+  budgetAmount        Decimal?    @db.Decimal(12, 2)
+  currency            CurrencyCode?
+  startDate           DateTime?   @db.Date
+  completionDate      DateTime?   @db.Date
+  completedAt         DateTime?   @db.Timestamptz(6)
+  gitRepoUrl          String?     @db.Text
+  briefHtml           String?     @db.Text
+  teamMemberIds       String[]    @default([])
+  taskCounter         Int         @default(0)
+  assets              Json?       @db.JsonB
+  createdAt           DateTime    @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime    @updatedAt @db.Timestamptz(6)
+
+  client        ClientProfile @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  service       Service?      @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  createdBy     User          @relation("ProjectCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  opportunity   Opportunity?  @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  tasks         Task[]
+  followUps     FollowUp[]
+  assignments   ProjectAssignment[]
+  workSessions  WorkSession[]
+  manualWorkEntries ProjectManualWorkEntry[]
+
+  @@index([clientId, status])
+  @@index([status, updatedAt])
+}
+
+/// Project membership history. Ending an assignment preserves past membership and work attribution.
+model ProjectAssignment {
+  id              String    @id @default(uuid()) @db.Uuid
+  projectId       String    @db.Uuid
+  userId          String    @db.Uuid
+  assignedById    String?   @db.Uuid
+  assignedAt      DateTime  @default(now()) @db.Timestamptz(6)
+  endedAt         DateTime? @db.Timestamptz(6)
+  endedById       String?   @db.Uuid
+  removalReason   String?   @db.Text
+  createdAt       DateTime  @default(now()) @db.Timestamptz(6)
+
+  project       Project      @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  user          User         @relation("ProjectAssignmentUser", fields: [userId], references: [id], onDelete: Restrict)
+  assignedBy    User?        @relation("ProjectAssignmentCreator", fields: [assignedById], references: [id], onDelete: SetNull)
+  endedBy       User?        @relation("ProjectAssignmentEnder", fields: [endedById], references: [id], onDelete: SetNull)
+  workSessions  WorkSession[]
+
+  @@index([projectId, assignedAt])
+  @@index([userId, assignedAt])
+  @@index([projectId, userId, endedAt])
+}
+
+/// A user's tracked or manually entered time on one project. Screenshots attach to a session.
+model WorkSession {
+  id                String            @id @default(uuid()) @db.Uuid
+  projectId         String            @db.Uuid
+  userId            String            @db.Uuid
+  assignmentId      String?           @db.Uuid
+  source            WorkSessionSource @default(TRACKED)
+  startedAt         DateTime          @db.Timestamptz(6)
+  endedAt           DateTime?         @db.Timestamptz(6)
+  durationSeconds   Int               @default(0)
+  note              String?           @db.Text
+  createdAt         DateTime          @default(now()) @db.Timestamptz(6)
+
+  project       Project             @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  user          User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  assignment    ProjectAssignment?  @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
+  screenshots   WorkScreenshot[]
+
+  @@index([projectId, startedAt])
+  @@index([userId, startedAt])
+  @@index([assignmentId, startedAt])
+}
+
+/// Evidence captured during a work session; file bytes live in external storage.
+model WorkScreenshot {
+  id              String    @id @default(uuid()) @db.Uuid
+  workSessionId   String    @db.Uuid
+  capturedAt      DateTime  @db.Timestamptz(6)
+  storageProvider String?
+  storageKey      String?   @db.Text
+  fileUrl         String?   @db.Text
+  mimeType        String?
+  fileSizeBytes   Int?
+  createdAt       DateTime  @default(now()) @db.Timestamptz(6)
+
+  workSession WorkSession @relation(fields: [workSessionId], references: [id], onDelete: Cascade)
+
+  @@index([workSessionId, capturedAt])
+}
+
+model ProjectManualWorkEntry {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @db.Uuid
+  date        DateTime @db.Date
+  minutes     Int
+  createdById String   @db.Uuid
+  updatedById String   @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  createdBy User    @relation("ProjectManualWorkEntryCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy User    @relation("ProjectManualWorkEntryUpdater", fields: [updatedById], references: [id], onDelete: Restrict)
+
+  @@unique([projectId, date])
+  @@index([createdById, date])
+}
+
+model Task {
+  id               String       @id @default(uuid()) @db.Uuid
+  projectId        String?      @db.Uuid
+  createdById      String       @db.Uuid
+  assigneeUserId   String?      @db.Uuid
+  assigneeClientId String?      @db.Uuid
+  projectTaskNumber Int?
+  duplicateOfTaskId String?      @db.Uuid
+  title            String
+  descriptionHtml  String?      @db.Text
+  priority         TaskPriority @default(NORMAL)
+  status           TaskStatus   @default(BACKLOG)
+  labels           String[]     @default([])
+  githubIssueNumber Int?
+  githubIssueUrl   String?      @db.Text
+  createdAt        DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime     @updatedAt @db.Timestamptz(6)
+
+  project        Project?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  createdBy      User          @relation("TaskCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  assigneeUser   User?         @relation("TaskUserAssignee", fields: [assigneeUserId], references: [id], onDelete: SetNull)
+  assigneeClient ClientProfile? @relation("TaskClientAssignee", fields: [assigneeClientId], references: [id], onDelete: SetNull)
+  assignments    TaskAssignment[]
+  comments       TaskComment[]
+  duplicateOf    Task?           @relation("TaskDuplicate", fields: [duplicateOfTaskId], references: [id], onDelete: SetNull)
+  duplicates     Task[]          @relation("TaskDuplicate")
+  followUps      FollowUp[]
+
+  @@index([projectId, status])
+  @@index([assigneeUserId, status])
+  @@index([assigneeClientId, status])
+  @@unique([projectId, projectTaskNumber])
+  @@index([duplicateOfTaskId])
+}
+
+/// Many-to-many task assignees, allowing one task to belong to multiple employees.
+model TaskAssignment {
+  taskId    String   @db.Uuid
+  userId    String   @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, userId])
+  @@index([userId, taskId])
+}
+
+/// Discussion history for a task, authored by a shared account.
+model TaskComment {
+  id        String   @id @default(uuid()) @db.Uuid
+  taskId    String   @db.Uuid
+  authorId  String   @db.Uuid
+  body      String   @db.Text
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  task   Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([taskId, createdAt])
+  @@index([authorId, createdAt])
+}
+
+model Todo {
+  id         String       @id @default(uuid()) @db.Uuid
+  ownerId    String       @db.Uuid
+  title      String
+  notes      String?      @db.Text
+  priority   TaskPriority @default(NORMAL)
+  status     TodoStatus   @default(OPEN)
+  dueDate    DateTime?    @db.Date
+  reminderAt DateTime?    @db.Timestamptz(6)
+  createdAt  DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt  DateTime     @updatedAt @db.Timestamptz(6)
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, status, dueDate])
+}
+
+model FollowUp {
+  id               String          @id @default(uuid()) @db.Uuid
+  ownerId          String          @db.Uuid
+  createdById      String          @db.Uuid
+  opportunityId    String?         @db.Uuid
+  projectId        String?         @db.Uuid
+  taskId           String?         @db.Uuid
+  leadId           String?         @db.Uuid
+  contactClientId  String?         @db.Uuid
+  contactName      String
+  contactEmail     String?
+  contactPhone     String?
+  title            String
+  dueAt            DateTime        @db.Timestamptz(6)
+  channel          FollowUpChannel @default(EMAIL)
+  status           FollowUpStatus  @default(SCHEDULED)
+  deliveryEligible Boolean         @default(false)
+  consentAt        DateTime?       @db.Timestamptz(6)
+  sentAt           DateTime?       @db.Timestamptz(6)
+  deliveryRef      String?
+  deliveryError    String?         @db.Text
+  createdAt        DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime        @updatedAt @db.Timestamptz(6)
+
+  owner         User          @relation("FollowUpOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  createdBy     User          @relation("FollowUpCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  opportunity   Opportunity?  @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  project       Project?      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  task          Task?         @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  lead          Lead?         @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  contactClient ClientProfile? @relation("FollowUpContactClient", fields: [contactClientId], references: [id], onDelete: SetNull)
+
+  @@index([ownerId, status, dueAt])
+  @@index([dueAt, status, deliveryEligible])
+  @@index([opportunityId])
+}
+
