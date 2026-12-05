@@ -20,7 +20,7 @@ export function WorkDiaryScreenshotTimeline({ screenshots }: { screenshots: Work
       </div>}
     </div>
     {screenshots.length ? <div ref={scrollRef} className="hide-scrollbar mt-3 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth pb-1">
-      {screenshots.map((shot, index) => <article key={`${shot.time}-${index}`} className="w-48 shrink-0 snap-start sm:w-56">
+      {[...screenshots].sort((left, right) => (right.capturedAt ?? right.time).localeCompare(left.capturedAt ?? left.time)).map((shot, index) => <article key={`${shot.capturedAt ?? shot.time}-${index}`} className="w-48 shrink-0 snap-start sm:w-56">
         {shot.imageUrl ? <a href={shot.imageUrl} target="_blank" rel="noreferrer" aria-label={`Open screenshot captured at ${shot.time}`} className="block overflow-hidden rounded-md border border-slate-200 bg-slate-50">
           <img src={shot.imageUrl} alt={`Work screenshot captured at ${shot.time}`} loading="lazy" className="aspect-[16/10] w-full object-contain" />
         </a> : <div className="flex aspect-[16/10] items-center justify-center rounded-md bg-slate-100 text-xs text-slate-400">Screenshot unavailable</div>}

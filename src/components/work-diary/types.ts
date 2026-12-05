@@ -1,5 +1,6 @@
 export type WorkDiaryScreenshot = {
   time: string;
+  capturedAt?: string;
   activityPercent: number;
   note: string;
   imageUrl?: string;

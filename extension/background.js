@@ -1,3 +1,5 @@
+importScripts("screenshot-compression.js");
+
 const DB_NAME = "visionary-work-tracker";
 const DB_VERSION = 1;
 const SCREENSHOTS = "screenshots";
@@ -5,7 +7,8 @@ const CAPTURE_ALARM = "visionary-capture";
 const SESSION_ALARM = "visionary-session-save";
 const SYNC_RETRY_ALARM = "visionary-session-retry";
 const SCREENSHOT_SYNC_RETRY_ALARM = "visionary-screenshot-retry";
-const DEMO_INTERVAL_MINUTES = 1;
+const MIN_SCREENSHOT_INTERVAL_MINUTES = 10;
+const MAX_SCREENSHOT_INTERVAL_MINUTES = 20;
 const SESSION_INTERVAL_MINUTES = 30;
 const SESSION_INTERVAL_MS = SESSION_INTERVAL_MINUTES * 60 * 1000;
 const MAX_SCREENSHOTS = 200;
@@ -13,6 +16,64 @@ const ACTION_ICONS = { 16: "icons/icon-16.png", 32: "icons/icon-32.png", 48: "ic
 let sessionQueue = Promise.resolve();
 let screenshotSyncQueue = Promise.resolve();
 let activeActionIconData;
+let offscreenCreation;
+
+async function ensureOffscreenDocument() {
+  if (!chrome.offscreen) throw new Error("Offscreen capture is not available in this Chrome version.");
+  if (!offscreenCreation) {
+    offscreenCreation = (async () => {
+      const url = chrome.runtime.getURL("offscreen.html");
+      const contexts = chrome.runtime.getContexts
+        ? await chrome.runtime.getContexts({ contextTypes: ["OFFSCREEN_DOCUMENT"], documentUrls: [url] })
+        : await clients.matchAll().then((items) => items.filter((item) => item.url === url));
+      if (contexts.length) return;
+      await chrome.offscreen.createDocument({
+        url: "offscreen.html",
+        reasons: ["AUDIO_PLAYBACK"],
+        justification: "Play a short sound after a work screenshot is captured.",
+      });
+    })();
+  }
+  try { await offscreenCreation; }
+  finally { offscreenCreation = null; }
+}
+
+async function startFullScreenCapture(captureTabId) {
+  const state = await chrome.storage.local.get(["tracking", "trackingProject", "extensionUser", "extensionExpiresAt"]);
+  if (!state.tracking || !state.trackingProject?.id || !state.extensionUser?.id || !state.extensionExpiresAt || state.extensionExpiresAt <= Date.now()) {
+    throw new Error("Start a valid tracking session before capturing the screen.");
+  }
+  if (!Number.isInteger(captureTabId)) throw new Error("The screen capture page is missing. Start tracking again.");
+  const tab = await chrome.tabs.get(captureTabId);
+  if (tab.url !== chrome.runtime.getURL("capture.html")) throw new Error("The screen capture page is no longer available.");
+  await chrome.storage.local.set({ captureTabId });
+  return true;
+}
+
+async function stopFullScreenCapture() {
+  const { captureTabId } = await chrome.storage.local.get("captureTabId");
+  await chrome.storage.local.remove("captureTabId");
+  if (Number.isInteger(captureTabId)) {
+    await chrome.runtime.sendMessage({ target: "capture", captureTabId, action: "stop-fullscreen-capture" }).catch(() => {});
+    await chrome.tabs.remove(captureTabId).catch(() => {});
+  }
+}
+
+async function scheduleNextScreenshot() {
+  const delayInMinutes = MIN_SCREENSHOT_INTERVAL_MINUTES + Math.random() * (MAX_SCREENSHOT_INTERVAL_MINUTES - MIN_SCREENSHOT_INTERVAL_MINUTES);
+  await chrome.alarms.create(CAPTURE_ALARM, { delayInMinutes });
+}
+
+async function playScreenshotAlert() {
+  try {
+    await ensureOffscreenDocument();
+    const response = await chrome.runtime.sendMessage({ action: "play-screenshot-sound" });
+    if (!response?.played) throw new Error("Could not play the screenshot alert.");
+  } catch {
+    offscreenCreation = null;
+    await chrome.runtime.sendMessage({ action: "play-screenshot-sound-fallback" }).catch(() => {});
+  }
+}
 
 async function updateTrackingIndicator(isTracking) {
   await chrome.action.setBadgeText({ text: "" });
@@ -199,8 +260,9 @@ async function captureCurrentTab() {
   if (saved.captureSource === "screen") throw new Error("Full-screen screenshots are captured by the open tracker panel.");
   if (!tab?.id || !tab.windowId) throw new Error("No active browser tab is available.");
   const now = new Date();
-  const imageUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "jpeg", quality: 55 });
-  const blob = await (await fetch(imageUrl)).blob();
+  const imageUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "jpeg", quality: 90 });
+  const sourceBlob = await (await fetch(imageUrl)).blob();
+  const blob = await compressScreenshotBlob(sourceBlob);
   const record = {
     id: crypto.randomUUID(),
     capturedAt: now.toISOString(),
@@ -217,6 +279,7 @@ async function captureCurrentTab() {
   await saveScreenshot(record);
   const screenshotCount = await pruneScreenshots();
   await chrome.storage.local.set({ screenshotCount, lastCaptureAt: now.toISOString() });
+  await playScreenshotAlert();
   await syncPendingScreenshots();
   return record;
 }
@@ -233,7 +296,7 @@ function startTracking() {
   const pendingWorkSessions = Array.isArray(state.pendingWorkSessions) ? state.pendingWorkSessions : [];
   await chrome.storage.local.set({ tracking: true, startedAt, segmentStartedAt: startedAt, activeWorkSessionId: session.id, trackingProject: state.selectedProject, pendingWorkSessions: [...pendingWorkSessions, session].slice(-1000) });
   await updateTrackingIndicator(true);
-  await chrome.alarms.create(CAPTURE_ALARM, { periodInMinutes: DEMO_INTERVAL_MINUTES });
+  await scheduleNextScreenshot();
   await chrome.alarms.create(SESSION_ALARM, { periodInMinutes: SESSION_INTERVAL_MINUTES });
   await syncPendingSessions();
   return { tracking: true, startedAt };
@@ -331,6 +394,7 @@ function saveCompletedSegments() {
 function stopTracking() {
   return serializeSessionOperation(async () => {
   const state = await chrome.storage.local.get(["tracking", "startedAt", "segmentStartedAt", "activeWorkSessionId", "trackingProject", "extensionUser", "pendingWorkSessions", "workNotes", "captureSource"]);
+  if (state.captureSource === "screen") await stopFullScreenCapture();
   await chrome.alarms.clear(CAPTURE_ALARM);
   await chrome.alarms.clear(SESSION_ALARM);
   await saveFinalSession(state, new Date().toISOString());
@@ -346,16 +410,25 @@ chrome.runtime.onInstalled.addListener(async () => {
   await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
   await chrome.alarms.clear("visionary-session-sync");
   await chrome.storage.local.remove("workSessions");
-  const state = await chrome.storage.local.get("tracking");
+  const state = await chrome.storage.local.get(["tracking", "captureSource"]);
   await updateTrackingIndicator(Boolean(state.tracking));
   if (state.tracking) {
-    await chrome.alarms.create(CAPTURE_ALARM, { periodInMinutes: DEMO_INTERVAL_MINUTES });
+    if (state.captureSource !== "screen") await scheduleNextScreenshot();
     await chrome.alarms.create(SESSION_ALARM, { periodInMinutes: SESSION_INTERVAL_MINUTES });
   }
   await syncPendingScreenshots();
 });
 
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
+
+chrome.tabs.onRemoved.addListener(async (tabId) => {
+  const state = await chrome.storage.local.get(["captureTabId", "tracking"]);
+  if (state.captureTabId !== tabId) return;
+  await chrome.storage.local.remove("captureTabId");
+  if (state.tracking) {
+    await chrome.storage.local.set({ lastCaptureError: "The screen capture tab was closed. The timer is still running, but screenshots have paused." });
+  }
+});
 
 chrome.runtime.onStartup.addListener(async () => {
   await chrome.alarms.clear("visionary-session-sync");
@@ -365,7 +438,7 @@ chrome.runtime.onStartup.addListener(async () => {
     await stopTracking();
     await chrome.storage.local.set({ lastCaptureError: "Full-screen tracking stopped when Chrome restarted. Start again to choose a screen." });
   } else if (state.tracking) {
-    await chrome.alarms.create(CAPTURE_ALARM, { periodInMinutes: DEMO_INTERVAL_MINUTES });
+    await scheduleNextScreenshot();
     await chrome.alarms.create(SESSION_ALARM, { periodInMinutes: SESSION_INTERVAL_MINUTES });
     await saveCompletedSegments();
   }
@@ -407,15 +480,54 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
     await chrome.storage.local.set({ lastCaptureError: "" });
   } catch (error) {
     await chrome.storage.local.set({ lastCaptureError: error.message || "Screenshot capture failed." });
+  } finally {
+    const state = await chrome.storage.local.get(["tracking", "captureSource"]);
+    if (state.tracking && state.captureSource !== "screen") await scheduleNextScreenshot();
   }
 });
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.target === "offscreen" || message?.target === "capture") return false;
+  if (message?.action === "play-screenshot-sound" && sender.url === chrome.runtime.getURL("offscreen.html")) return false;
   const action = message?.action;
+  if (action === "get-fullscreen-capture-context") {
+    chrome.storage.local.get(["tracking", "trackingProject", "extensionUser", "activeWorkSessionId"]).then((state) => {
+      if (!state.tracking || !state.trackingProject?.id || !state.extensionUser?.id || !state.activeWorkSessionId) {
+        sendResponse({ ok: false, error: "There is no active work session for this screen capture." });
+        return;
+      }
+      sendResponse({ ok: true, result: {
+        project: state.trackingProject,
+        userId: state.extensionUser.id,
+        sessionId: state.activeWorkSessionId,
+      } });
+    }).catch((error) => sendResponse({ ok: false, error: error.message || "Could not read the active work session." }));
+    return true;
+  }
+  if (action === "process-fullscreen-screenshot") {
+    (async () => {
+      const screenshotCount = await pruneScreenshots();
+      await chrome.storage.local.set({ screenshotCount, lastCaptureAt: message.capturedAt, lastCaptureError: "" });
+      await playScreenshotAlert();
+      await syncPendingScreenshots();
+      return { screenshotCount };
+    })().then((result) => sendResponse({ ok: true, result }))
+      .catch((error) => sendResponse({ ok: false, error: error.message || "Could not finish saving this screenshot." }));
+    return true;
+  }
+  if (action === "report-fullscreen-capture-error") {
+    chrome.storage.local.set({ lastCaptureError: message.error || "Full-screen capture failed." })
+      .then(() => sendResponse({ ok: true }))
+      .catch(() => sendResponse({ ok: false }));
+    return true;
+  }
   const operation = action === "start" ? startTracking()
     : action === "stop" ? stopTracking()
       : action === "capture" ? captureCurrentTab()
+        : action === "start-fullscreen-capture" ? startFullScreenCapture(message.captureTabId)
+          : action === "stop-fullscreen-capture" ? stopFullScreenCapture()
         : action === "sync-screenshots" ? syncPendingScreenshots()
+        : action === "request-screenshot-sound" ? playScreenshotAlert()
         : action === "prune" ? pruneScreenshots()
           : action === "sync" ? syncPendingSessions()
         : Promise.reject(new Error("Unknown action."));

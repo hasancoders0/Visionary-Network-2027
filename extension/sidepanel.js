@@ -28,7 +28,6 @@ const captureTime = document.getElementById("captureTime");
 const viewDiaryButton = document.getElementById("viewDiaryButton");
 const message = document.getElementById("message");
 const captureSource = document.getElementById("captureSource");
-const CAPTURE_INTERVAL_MS = 60 * 1000;
 let projects = [];
 let currentUser = null;
 let selectedProject = null;
@@ -39,10 +38,37 @@ let databaseTotals = { projectId: null, todaySeconds: 0, weekSeconds: 0 };
 let ticker;
 let noteSaveTimer;
 let latestImageUrl = null;
-let fullScreenStream = null;
-let fullScreenVideo = null;
-let fullScreenCaptureTimer = null;
-let fullScreenCaptureBusy = false;
+let captureAudioContext = null;
+let preparedCaptureTab = null;
+let preparedCaptureTabId = null;
+let captureTabPreparation = null;
+
+function prepareCaptureSound() {
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    captureAudioContext ??= new AudioContextClass();
+    if (captureAudioContext.state === "suspended") void captureAudioContext.resume();
+  } catch {}
+}
+
+function playCaptureSound() {
+  try {
+    prepareCaptureSound();
+    if (!captureAudioContext) return;
+    const oscillator = captureAudioContext.createOscillator();
+    const gain = captureAudioContext.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(880, captureAudioContext.currentTime);
+    gain.gain.setValueAtTime(0.0001, captureAudioContext.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.16, captureAudioContext.currentTime + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, captureAudioContext.currentTime + 0.2);
+    oscillator.connect(gain);
+    gain.connect(captureAudioContext.destination);
+    oscillator.start();
+    oscillator.stop(captureAudioContext.currentTime + 0.21);
+  } catch {}
+}
 
 function showMessage(text, isError = false) {
   message.textContent = text;
@@ -61,81 +87,73 @@ function send(action, data = {}) {
 }
 
 function chooseFullScreen() {
+  const tab = preparedCaptureTab;
+  if (!tab) return Promise.reject(new Error("Screen capture is preparing. Try again in a moment."));
   return new Promise((resolve, reject) => {
-    chrome.desktopCapture.chooseDesktopMedia(["screen"], (streamId) => {
-      if (!streamId) return reject(new Error("Full-screen permission was cancelled."));
-      navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: { mandatory: { chromeMediaSource: "desktop", chromeMediaSourceId: streamId } }
-      }).then(async (stream) => {
-        fullScreenStream = stream;
-        fullScreenVideo = document.createElement("video");
-        fullScreenVideo.autoplay = true;
-        fullScreenVideo.muted = true;
-        fullScreenVideo.playsInline = true;
-        fullScreenVideo.srcObject = stream;
-        await fullScreenVideo.play();
-        await new Promise((ready, fail) => {
-          if (fullScreenVideo.videoWidth && fullScreenVideo.videoHeight) return ready();
-          const timeout = setTimeout(() => fail(new Error("The selected screen did not become available.")), 5000);
-          fullScreenVideo.addEventListener("loadedmetadata", () => { clearTimeout(timeout); ready(); }, { once: true });
+    try {
+      // Bind the permission result to the capture page that will consume the stream.
+      // Open the picker directly from this click handler to preserve the user gesture.
+      chrome.desktopCapture.chooseDesktopMedia(["screen"], tab, (streamId) => {
+        const chromeError = chrome.runtime.lastError?.message;
+        if (chromeError) return reject(new Error(chromeError));
+        if (!streamId) return reject(new Error("Screen sharing was cancelled. Start again and choose a screen in Chrome's permission window."));
+        chrome.runtime.sendMessage({ target: "capture", captureTabId: tab.id, action: "start-fullscreen-capture", streamId }, (response) => {
+          if (chrome.runtime.lastError) return reject(new Error(chrome.runtime.lastError.message));
+          if (!response?.ok) return reject(new Error(response?.error || "Chrome could not start screen capture."));
+          preparedCaptureTab = null;
+          preparedCaptureTabId = null;
+          resolve(tab.id);
         });
-        for (const track of stream.getTracks()) track.addEventListener("ended", () => {
-          if (fullScreenStream !== stream) return;
-          releaseFullScreenStream();
-          send("stop").catch(() => {});
-          showMessage("Full-screen permission ended. Start tracking again to choose a screen.", true);
-        }, { once: true });
-        resolve(true);
-      }).catch((error) => reject(new Error(error.message || "Chrome could not start full-screen capture.")));
-    });
+      });
+    } catch (error) {
+      reject(error);
+      return;
+    }
+    // Bring the permission page and its browser window forward while Chrome shows the picker.
+    void chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
+    void chrome.tabs.update(tab.id, { active: true }).catch(() => {});
   });
 }
 
-function releaseFullScreenStream() {
-  if (fullScreenCaptureTimer) clearInterval(fullScreenCaptureTimer);
-  fullScreenCaptureTimer = null;
-  const stream = fullScreenStream;
-  fullScreenStream = null;
-  if (stream) for (const track of stream.getTracks()) track.stop();
-  if (fullScreenVideo) fullScreenVideo.srcObject = null;
-  fullScreenVideo = null;
+function prepareCaptureTab() {
+  if (preparedCaptureTab) return Promise.resolve(preparedCaptureTab);
+  if (captureTabPreparation) return captureTabPreparation;
+  captureTabPreparation = (async () => {
+    const url = chrome.runtime.getURL("capture.html");
+    const existing = await chrome.tabs.query({ url });
+    const tab = existing[0] || await chrome.tabs.create({ url, active: false });
+    preparedCaptureTabId = tab.id;
+    await waitForCaptureTab(tab.id);
+    preparedCaptureTab = await chrome.tabs.get(tab.id);
+    return preparedCaptureTab;
+  })().finally(() => { captureTabPreparation = null; });
+  return captureTabPreparation;
 }
 
-function saveFullScreenCapture() {
-  if (fullScreenCaptureBusy || !fullScreenStream || !fullScreenVideo?.videoWidth || !selectedProject || !currentUser) return;
-  fullScreenCaptureBusy = true;
-  (async () => {
-    const now = new Date();
-    const canvas = document.createElement("canvas");
-    canvas.width = fullScreenVideo.videoWidth;
-    canvas.height = fullScreenVideo.videoHeight;
-    canvas.getContext("2d").drawImage(fullScreenVideo, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error("Could not create the screen capture image.")), "image/jpeg", 0.55));
-    const project = trackingProject || selectedProject;
-    const saved = await chrome.storage.local.get(["activeWorkSessionId", "tracking"]);
-    if (!saved.tracking || !saved.activeWorkSessionId) throw new Error("Start the timer before saving a screenshot to the work diary.");
-    const id = crypto.randomUUID();
-    const db = await openDatabase();
-    await new Promise((resolve, reject) => {
-      const transaction = db.transaction("screenshots", "readwrite");
-      transaction.objectStore("screenshots").put({ id, capturedAt: now.toISOString(), projectId: project.id, project: project.title, projectNumber: project.projectNumber, userId: currentUser.id, sessionId: saved.activeWorkSessionId, pageTitle: "Full Screen", pageUrl: "", image: blob, size: blob.size });
-      transaction.oncomplete = resolve;
-      transaction.onerror = () => reject(transaction.error);
-    });
-    db.close();
-    const screenshotCount = await send("prune");
-    await chrome.storage.local.set({ screenshotCount, lastCaptureAt: now.toISOString(), lastCaptureError: "" });
-    await send("sync-screenshots");
-  })().catch((error) => showMessage(error.message || "Full-screen capture failed.", true))
-    .finally(() => { fullScreenCaptureBusy = false; });
+function waitForCaptureTab(tabId) {
+  return new Promise((resolve, reject) => {
+    const finish = (error) => {
+      clearTimeout(timeout);
+      chrome.tabs.onUpdated.removeListener(onUpdated);
+      if (error) reject(error);
+      else resolve();
+    };
+    const timeout = setTimeout(() => finish(new Error("The background capture page did not finish loading.")), 10000);
+    function onUpdated(updatedTabId, changeInfo) {
+      if (updatedTabId === tabId && changeInfo.status === "complete") finish();
+    }
+    chrome.tabs.onUpdated.addListener(onUpdated);
+    chrome.tabs.get(tabId).then((tab) => {
+      if (tab.status === "complete") finish();
+    }).catch((error) => finish(error));
+  });
 }
 
-function beginFullScreenCaptureLoop() {
-  if (fullScreenCaptureTimer) clearInterval(fullScreenCaptureTimer);
-  saveFullScreenCapture();
-  fullScreenCaptureTimer = setInterval(saveFullScreenCapture, CAPTURE_INTERVAL_MS);
-}
+chrome.tabs.onRemoved.addListener((tabId) => {
+  if (tabId !== preparedCaptureTabId) return;
+  preparedCaptureTab = null;
+  preparedCaptureTabId = null;
+});
 
 function normalizeApiUrl(value) {
   const url = new URL(value.trim());
@@ -216,6 +234,9 @@ function openProject(project) {
   refreshLatestCapture(project.id);
   refreshState();
   refreshDatabaseTotals(project.id).catch((error) => showMessage(error.message, true));
+  chrome.storage.local.get("tracking").then((state) => {
+    if (!state.tracking && captureSource.value === "screen") prepareCaptureTab().catch((error) => showMessage(error.message, true));
+  });
 }
 
 function formatDuration(totalSeconds) {
@@ -266,7 +287,6 @@ async function refreshState() {
   renderSessionStats();
   if (ticker) clearInterval(ticker);
   if (tracking) ticker = setInterval(renderSessionStats, 1000);
-  else if (fullScreenStream) releaseFullScreenStream();
 }
 
 function openDatabase() {
@@ -384,14 +404,24 @@ backProjects.addEventListener("click", () => {
 
 trackingToggle.addEventListener("change", async () => {
   trackingToggle.disabled = true;
+  let startCommitted = false;
+  let captureTabId = null;
   try {
     const shouldStart = trackingToggle.checked;
+    if (shouldStart) prepareCaptureSound();
     const source = captureSource.value;
-    const fullScreenPermission = shouldStart && source === "screen" ? chooseFullScreen() : null;
-    if (fullScreenPermission) await fullScreenPermission;
+    if (shouldStart && source === "screen") {
+      if (!preparedCaptureTab) {
+        showMessage("Screen capture is preparing. Try again in a moment.", true);
+        trackingToggle.checked = false;
+        await refreshState();
+        return;
+      }
+      captureTabId = await chooseFullScreen();
+    }
     await send(shouldStart ? "start" : "stop");
-    if (shouldStart && source === "screen") beginFullScreenCaptureLoop();
-    else if (!shouldStart) releaseFullScreenStream();
+    startCommitted = shouldStart;
+    if (shouldStart && source === "screen") await send("start-fullscreen-capture", { captureTabId });
     await refreshState();
     if (shouldStart) {
       let totalsError = "";
@@ -418,7 +448,13 @@ trackingToggle.addEventListener("change", async () => {
       else if (totalsUpdated) showMessage("Work time saved to the database.");
     }
   } catch (error) {
-    releaseFullScreenStream();
+    if (startCommitted) await send("stop").catch(() => {});
+    const abandonedCaptureTabId = captureTabId || (!tracking ? preparedCaptureTabId : null);
+    if (abandonedCaptureTabId) {
+      await chrome.runtime.sendMessage({ target: "capture", captureTabId: abandonedCaptureTabId, action: "stop-fullscreen-capture" }).catch(() => {});
+      await chrome.tabs.remove(abandonedCaptureTabId).catch(() => {});
+      preparedCaptureTabId = null;
+    }
     showMessage(error.message, true);
     await refreshState();
   } finally { trackingToggle.disabled = false; }
@@ -432,6 +468,14 @@ captureSource.addEventListener("change", async () => {
     return;
   }
   await chrome.storage.local.set({ captureSource: captureSource.value });
+  if (captureSource.value === "screen" && selectedProject) {
+    prepareCaptureTab().catch((error) => showMessage(error.message, true));
+  } else if (captureSource.value === "tab" && preparedCaptureTabId) {
+    const tabId = preparedCaptureTabId;
+    preparedCaptureTab = null;
+    preparedCaptureTabId = null;
+    await chrome.tabs.remove(tabId).catch(() => {});
+  }
 });
 
 workNote.addEventListener("input", () => {
@@ -456,8 +500,13 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
   refreshState();
   if (changes.lastCaptureAt && selectedProject) refreshLatestCapture(selectedProject.id);
+  if (changes.lastCaptureError?.newValue) showMessage(changes.lastCaptureError.newValue, true);
   if (changes.lastScreenshotSyncError?.newValue) showMessage(changes.lastScreenshotSyncError.newValue, true);
   if (changes.lastSessionSyncedAt && selectedProject) refreshDatabaseTotals(selectedProject.id).catch((error) => showMessage(error.message, true));
+});
+
+chrome.runtime.onMessage.addListener((incoming) => {
+  if (incoming?.action === "play-screenshot-sound-fallback") playCaptureSound();
 });
 
 async function initialize() {
@@ -478,10 +527,6 @@ async function initialize() {
     trackerView.hidden = false;
     loginView.hidden = true;
     await loadProjects(saved.apiBaseUrl, saved.extensionToken, saved.selectedProject?.id, true);
-    if (tracking && captureSource.value === "screen") {
-      await send("stop");
-      showMessage("Full-screen tracking stopped because the panel was reopened. Start again to choose a screen.", true);
-    }
   } catch (error) {
     if (/session has expired/i.test(error.message)) await clearLocalSession();
     loginView.hidden = false;
@@ -492,8 +537,4 @@ async function initialize() {
 
 initialize().catch((error) => showMessage(error.message, true));
 
-window.addEventListener("pagehide", () => {
-  if (!tracking || captureSource.value !== "screen") return;
-  releaseFullScreenStream();
-  chrome.runtime.sendMessage({ action: "stop" });
-});
+

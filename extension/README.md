@@ -11,13 +11,14 @@ This folder contains the Chrome Manifest V3 tracker. Clicking the toolbar icon o
 5. Start the app with its database configured, open a normal work page, and click the extension icon to open the side panel.
 6. Enter the app address (`http://localhost:3000` is the local default) and sign in using an active Visionary Network account.
 7. Choose one of your assigned projects. **Full Screen** is the default under **Permission**; select **Current Browser** if you only want the active tab captured.
-8. Turn tracking on to begin a timer and save a screenshot each minute. **Current Browser** captures the active tab. **Full Screen** opens Chrome's screen chooser; keep the side panel open while this mode is tracking. Closing the panel or ending screen permission stops the session. Work time is saved to the database in 30-minute segments; turning tracking off saves the final partial segment. Today and This Week totals are loaded from the database and refresh after each successful save.
+8. Turn tracking on to begin a timer. Screenshots are captured at random intervals between 10 and 20 minutes (about four per hour on average) and a short sound plays after each capture. **Current Browser** captures the active tab. **Full Screen** opens Chrome's screen chooser and continues capturing if the side panel is closed. Keep the background capture tab open until tracking is stopped. Ending screen permission stops captures but leaves the timer running. Work time is saved to the database in 30-minute segments; turning tracking off saves the final partial segment. Today and This Week totals are loaded from the database and refresh after each successful save.
 9. Click the ↗ button to open the local screenshot diary. **Clear local screenshots** removes the saved images from this browser profile.
 
 ## Demo behavior
 
 - The project list comes from the signed-in user's database access.
-- One-minute capture interval is only for quick local checking. Choose an appropriate interval before real use.
+- Capture frequency is randomized between 10 and 20 minutes, averaging about four screenshots per hour; Chrome may delay a scheduled capture if the browser is busy.
+- New screenshots are resized and JPEG-compressed toward a 50 KB maximum before upload. Very detailed screens may need more resizing to reach that size, which can reduce text sharpness.
 - The extension automatically removes old local copies after two calendar months and keeps the newest 200 uploaded local screenshots. Screenshots waiting to upload are retained for retry.
 - Current Browser may be blocked on protected pages such as `chrome://` pages, Chrome Web Store, or browser permission pages. Keep the target page in the foreground when checking scheduled captures.
 - Screenshot files remain in the extension's IndexedDB until cleared or the extension's site data is removed. Clearing local screenshots does not remove copies from Backblaze B2.

@@ -3,7 +3,7 @@ import { getPrismaClient } from "@/lib/database/prisma";
 import { extensionCorsJson, extensionCorsOptions } from "@/lib/http/extension-cors";
 import { signWorkScreenshot } from "@/lib/storage/backblaze-b2";
 
-type DiaryScreenshot = { time: string; activityPercent: number; note: string; imageUrl: string };
+type DiaryScreenshot = { time: string; capturedAt: string; activityPercent: number; note: string; imageUrl: string };
 type DiaryEntry = { date: string; employeeId: string; employeeName: string; workedMinutes: number; activeMinutes: number; focusPercent: number; screenshots: DiaryScreenshot[]; notes: string[] };
 type RouteContext = { params: Promise<{ projectId: string }> };
 const dateKey = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
@@ -49,12 +49,14 @@ export async function GET(request: Request, context: RouteContext) {
         const capturedDate = dateKey(screenshot.capturedAt);
         const screenshotEntryKey = `${capturedDate}:${session.userId}`;
         const screenshotEntry = grouped.get(screenshotEntryKey) ?? { date: capturedDate, employeeId: session.userId, employeeName: name, workedMinutes: 0, activeMinutes: 0, focusPercent: 0, screenshots: [], notes: [] };
-        screenshotEntry.screenshots.push({ time: timeLabel(screenshot.capturedAt), activityPercent: 0, note: session.note ?? "", imageUrl: await signWorkScreenshot(screenshot.storageKey) });
+        screenshotEntry.screenshots.push({ time: timeLabel(screenshot.capturedAt), capturedAt: screenshot.capturedAt.toISOString(), activityPercent: 0, note: session.note ?? "", imageUrl: await signWorkScreenshot(screenshot.storageKey) });
         grouped.set(screenshotEntryKey, screenshotEntry);
       }
     }
+    const entries = [...grouped.values()];
+    for (const entry of entries) entry.screenshots.sort((left, right) => right.capturedAt.localeCompare(left.capturedAt));
     const manualMinutesByDate = Object.fromEntries(manualEntries.map((entry) => [entry.date.toISOString().slice(0, 10), entry.minutes]));
-    return extensionCorsJson(request, { entries: [...grouped.values()], manualMinutesByDate }, { headers: { "Cache-Control": "no-store" } });
+    return extensionCorsJson(request, { entries, manualMinutesByDate }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("[projects/work-diary] Could not load work records:", error);
     return extensionCorsJson(request, { error: "Work diary is currently unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } });

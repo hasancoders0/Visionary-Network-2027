@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "V-Net Time Tracker",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Track project time and capture screenshot evidence.",
   "minimum_chrome_version": "114",
   "icons": {
@@ -10,7 +10,7 @@
     "48": "icons/icon-48.png",
     "128": "icons/icon-128.png"
   },
-  "permissions": ["activeTab", "alarms", "desktopCapture", "sidePanel", "storage", "tabs"],
+  "permissions": ["activeTab", "alarms", "desktopCapture", "offscreen", "sidePanel", "storage", "tabs"],
   "host_permissions": ["http://*/*", "https://*/*"],
   "side_panel": { "default_path": "sidepanel.html" },
   "background": { "service_worker": "background.js" },
