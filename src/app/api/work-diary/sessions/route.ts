@@ -33,7 +33,7 @@ export async function GET(request: Request) {
     const weekStartTime = startOfDhakaDate(weekStart).getTime();
     const tomorrow = startOfDhakaDate(addDays(today, 1)).getTime();
     const sessions = await prisma.workSession.findMany({
-      where: { projectId, userId: user.id, endedAt: { not: null }, startedAt: { lt: new Date(tomorrow) }, endedAt: { gt: new Date(weekStartTime) } },
+      where: { projectId, userId: user.id, startedAt: { lt: new Date(tomorrow) }, AND: [{ endedAt: { not: null } }, { endedAt: { gt: new Date(weekStartTime) } }] },
       select: { startedAt: true, endedAt: true },
     });
     const sumOverlap = (from: number, to: number) => sessions.reduce((total, session) => {
@@ -61,8 +61,10 @@ export async function POST(request: Request) {
     if (typeof body.id !== "string" || typeof body.projectId !== "string" || typeof body.startedAt !== "string") {
       return extensionCorsJson(request, { error: "A session ID, project, and start time are required." }, { status: 400 });
     }
+    const sessionId = body.id;
+    const projectId = body.projectId;
     const startedAt = new Date(body.startedAt);
-    if (!/^[0-9a-f-]{36}$/i.test(body.id) || !/^[0-9a-f-]{36}$/i.test(body.projectId) || Number.isNaN(startedAt.getTime())) {
+    if (!/^[0-9a-f-]{36}$/i.test(sessionId) || !/^[0-9a-f-]{36}$/i.test(projectId) || Number.isNaN(startedAt.getTime())) {
       return extensionCorsJson(request, { error: "The work session times are invalid." }, { status: 400 });
     }
     const action = body.action === "start" ? "start" : body.action === "stop" ? "stop" : body.action === "rollover" ? "rollover" : "complete";
@@ -73,7 +75,7 @@ export async function POST(request: Request) {
     }
 
     const prisma = getPrismaClient();
-    const project = await prisma.project.findUnique({ where: { id: body.projectId }, select: { id: true, teamMemberIds: true } });
+    const project = await prisma.project.findUnique({ where: { id: projectId }, select: { id: true, teamMemberIds: true } });
     if (!project) return extensionCorsJson(request, { error: "Project not found." }, { status: 404 });
     const assignment = await prisma.projectAssignment.findFirst({
       where: { projectId: project.id, userId: user.id, assignedAt: { lte: action === "start" ? startedAt : endedAt! }, OR: [{ endedAt: null }, { endedAt: { gte: startedAt } }] },
@@ -87,17 +89,17 @@ export async function POST(request: Request) {
     let session;
     if (action === "start") {
       session = await prisma.workSession.upsert({
-        where: { id: body.id },
+        where: { id: sessionId },
         update: {},
-        create: { id: body.id, projectId: project.id, userId: user.id, assignmentId: assignment?.id, source: "TRACKED", startedAt, endedAt: null, durationSeconds: 0, note },
+        create: { id: sessionId, projectId: project.id, userId: user.id, assignmentId: assignment?.id, source: "TRACKED", startedAt, endedAt: null, durationSeconds: 0, note },
         select: { id: true, durationSeconds: true, endedAt: true },
       });
     } else if (action === "stop") {
       const updated = await prisma.workSession.updateMany({
-        where: { id: body.id, projectId: project.id, userId: user.id, endedAt: null },
+        where: { id: sessionId, projectId: project.id, userId: user.id, endedAt: null },
         data: { endedAt: endedAt!, durationSeconds, note },
       });
-      const existing = await prisma.workSession.findUnique({ where: { id: body.id }, select: { id: true, userId: true, projectId: true, durationSeconds: true, endedAt: true } });
+      const existing = await prisma.workSession.findUnique({ where: { id: sessionId }, select: { id: true, userId: true, projectId: true, durationSeconds: true, endedAt: true } });
       if (!existing || existing.userId !== user.id || existing.projectId !== project.id || (updated.count === 0 && existing.endedAt?.getTime() !== endedAt!.getTime())) {
         return extensionCorsJson(request, { error: "The active work session could not be finalized." }, { status: 409 });
       }
@@ -105,10 +107,10 @@ export async function POST(request: Request) {
     } else if (action === "rollover") {
       session = await prisma.$transaction(async (transaction) => {
         const updated = await transaction.workSession.updateMany({
-          where: { id: body.id, projectId: project.id, userId: user.id, endedAt: null },
+          where: { id: sessionId, projectId: project.id, userId: user.id, endedAt: null },
           data: { endedAt: endedAt!, durationSeconds, note },
         });
-        const existing = await transaction.workSession.findUnique({ where: { id: body.id }, select: { id: true, userId: true, projectId: true, durationSeconds: true, endedAt: true } });
+        const existing = await transaction.workSession.findUnique({ where: { id: sessionId }, select: { id: true, userId: true, projectId: true, durationSeconds: true, endedAt: true } });
         if (!existing || existing.userId !== user.id || existing.projectId !== project.id || (updated.count === 0 && existing.endedAt?.getTime() !== endedAt!.getTime())) {
           return null;
         }
@@ -123,9 +125,9 @@ export async function POST(request: Request) {
       if (!session) return extensionCorsJson(request, { error: "The previous work session could not be finalized." }, { status: 409 });
     } else {
       session = await prisma.workSession.upsert({
-        where: { id: body.id },
+        where: { id: sessionId },
         update: {},
-        create: { id: body.id, projectId: project.id, userId: user.id, assignmentId: assignment?.id, source: "TRACKED", startedAt, endedAt: endedAt!, durationSeconds, note },
+        create: { id: sessionId, projectId: project.id, userId: user.id, assignmentId: assignment?.id, source: "TRACKED", startedAt, endedAt: endedAt!, durationSeconds, note },
         select: { id: true, durationSeconds: true, endedAt: true },
       });
     }

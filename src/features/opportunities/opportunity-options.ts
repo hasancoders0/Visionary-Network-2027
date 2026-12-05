@@ -1,6 +1,6 @@
 import type { ClientDirectoryRecord } from "@/features/clients/client-preview-store";
 import type { WorkspaceRecord } from "@/features/dashboard/workspace-preview-store";
-import type { OpportunityContact } from "@/features/opportunities/opportunity-types";
+import type { OpportunityContact, OpportunityFollowUpSlot } from "@/features/opportunities/opportunity-types";
 
 export const opportunityStages = ["Discovery", "Proposal Sent", "Negotiation", "Closed Won", "Closed Lost"] as const;
 

@@ -47,7 +47,7 @@ export function OpportunityForm() {
       .filter((member) => member.role === "Salesperson" || (activeSession.role === "admin" && member.role === "Admin" && member.email.toLowerCase() === activeSession.email))
       .map(({ email, name, title, followUpChannel }) => ({ email, name, title, followUpChannel }));
     if (activeSession.role === "admin" && activeSession.email && !owners.some((owner) => owner.email.toLowerCase() === activeSession.email)) {
-      owners.unshift({ email: activeSession.email, name: activeSession.name || "Me", title: "Administrator" });
+      owners.unshift({ email: activeSession.email, name: activeSession.name || "Me", title: "Administrator", followUpChannel: "email" });
     }
     setSession(activeSession);
     setLeads(loadWorkspaceRecords("leads"));

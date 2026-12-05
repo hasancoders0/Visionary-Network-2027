@@ -124,7 +124,9 @@ export function HomepageScrollStory() {
       { autoAlpha: 0.45, y: 12 },
       { autoAlpha: 1, y: 0, duration: 0.45, ease: "power2.out", overwrite: true },
     );
-    return () => tween.kill();
+    return () => {
+      tween.kill();
+    };
   }, [activeChapter]);
 
   return (
