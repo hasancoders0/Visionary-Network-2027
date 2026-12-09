@@ -1,15 +1,8 @@
 export type WorkDiaryScreenshot = {
   time: string;
   capturedAt?: string;
-  activityPercent: number;
   note: string;
   imageUrl?: string;
-};
-
-export type WorkDiaryHourlyActivity = {
-  hour: string;
-  keyboardPercent: number;
-  mousePercent: number;
 };
 
 export type WorkDiaryEntry = {
@@ -18,9 +11,21 @@ export type WorkDiaryEntry = {
   employeeName?: string;
   workedMinutes: number;
   manualMinutes?: number;
-  activeMinutes: number;
-  focusPercent: number;
   screenshots: WorkDiaryScreenshot[];
-  hourlyActivity?: WorkDiaryHourlyActivity[];
   notes?: string[];
+};
+
+export type WorkDiaryMemberSummary = {
+  userId: string;
+  name: string;
+  todaySeconds: number;
+  thisWeekSeconds: number;
+  lastWeekSeconds: number;
+  totalWorkSeconds: number;
+};
+export type ProjectWorkDiarySummary = {
+  todaySeconds: number;
+  thisWeekSeconds: number;
+  lastWeekSeconds: number;
+  totalWorkSeconds: number;
 };

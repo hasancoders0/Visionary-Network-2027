@@ -25,8 +25,6 @@
         <h1>Connect your account</h1>
         <p class="muted">Sign in with your Visionary Network account.</p>
         <form id="loginForm">
-          <label for="apiUrl">App address</label>
-          <input id="apiUrl" type="url" value="http://localhost:3000" required autocomplete="url" />
           <label for="identity">Email or username</label>
           <input id="identity" type="text" required autocomplete="username" />
           <label for="password">Password</label>
@@ -35,6 +33,7 @@
         </form>
         <p class="login-note">Your password is sent to your app server for verification and is not saved here.</p>
       </section>
+      <div class="message" id="message" role="status" aria-live="polite"></div>
 
       <div id="trackerView" hidden>
         <section id="projectListView" class="project-list-view">
@@ -77,7 +76,6 @@
 
           <button id="viewDiaryButton" class="diary-button" type="button">View work diary <span aria-hidden="true">↗</span></button>
         </section>
-        <div class="message" id="message" role="status" aria-live="polite"></div>
         <footer class="capture-preferences">
           <label for="captureSource">Permission</label>
           <select id="captureSource" aria-label="Screenshot capture permission">

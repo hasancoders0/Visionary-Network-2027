@@ -51,7 +51,7 @@ const roleNavigation: Record<DemoRole, NavGroup[]> = {
     apps(),
     { label: "Business", items: [{ href: "/leads", label: "Leads", icon: TrendingUp }, { href: "/opportunities", label: "Opportunities", icon: BriefcaseBusiness }, { href: "/clients", label: "Clients", icon: Users }, { href: "/invoices", label: "Invoices", icon: WalletCards }, { href: "/time-tracker", label: "Time & attendance", icon: Clock3 }, { href: "/team-management", label: "Team management", icon: Users }] },
     siteManagement,
-    { label: "System", items: [{ href: "/database-records", label: "Database records", icon: Database }] },
+    { label: "System", items: [{ href: "/database-records", label: "Database", icon: Database }, { href: "/system-settings", label: "System Settings", icon: Settings }, { href: "/cron", label: "Cron", icon: Clock3 }] },
   ],
   employee: [
     { label: "Workspace", items: [overview, { href: "/projects", label: "My projects", icon: FolderKanban }, { href: "/tasks", label: "Assigned tasks", icon: CheckSquare }, { href: "/todo", label: "My todo", icon: ListTodo }, { href: "/time-tracker", label: "Time & attendance", icon: Clock3 }] },

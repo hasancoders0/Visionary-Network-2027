@@ -3,6 +3,7 @@ import { ExternalLink, Link2, Pencil, Users } from "lucide-react";
 import { sanitizeRichHtml } from "@/components/cms/rich-content-editor";
 import { ProjectCountdownTimer } from "@/components/projects/project-countdown-timer";
 import type { WorkspaceRecord } from "@/features/dashboard/workspace-preview-store";
+import type { ProjectWorkDiarySummary } from "@/components/work-diary/types";
 import { isHttpUrl, parseProjectAssets, parseProjectTeam } from "@/features/projects/project-display-data";
 
 function Detail({ label, value }: { label: string; value?: string }) {
@@ -10,7 +11,13 @@ function Detail({ label, value }: { label: string; value?: string }) {
   return <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[.12em] text-slate-400">{label}</p><p className="mt-1.5 break-words text-sm font-semibold text-slate-800">{value}</p></div>;
 }
 
-export function ProjectDetailsPanel({ project, showViewProjectButton = false, editHref }: { project: WorkspaceRecord; showViewProjectButton?: boolean; editHref?: string }) {
+function formatWorkTime(seconds?: number) {
+  if (seconds === undefined) return "—";
+  const minutes = Math.floor(seconds / 60);
+  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
+}
+
+export function ProjectDetailsPanel({ project, showViewProjectButton = false, editHref, workDiarySummary }: { project: WorkspaceRecord; showViewProjectButton?: boolean; editHref?: string; workDiarySummary?: ProjectWorkDiarySummary | null }) {
   const { data } = project;
   const teamMembers = parseProjectTeam(data.teamMembers);
   const assets = parseProjectAssets(data.assets);
@@ -36,6 +43,13 @@ export function ProjectDetailsPanel({ project, showViewProjectButton = false, ed
         {data.budgetType && <Detail label="Budget type" value={data.budgetType} />}
         {data.budgetType && <Detail label="Budget" value={budget} />}
       </div>
+
+      {workDiarySummary !== undefined && <div className="border-t border-slate-200 pt-5">
+        <h2 className="text-sm font-bold text-slate-900">Project work time</h2>
+        <dl className="mt-3 grid grid-cols-2 gap-3">
+          {[["Since start", workDiarySummary?.totalWorkSeconds], ["Today", workDiarySummary?.todaySeconds], ["This week", workDiarySummary?.thisWeekSeconds], ["Last week", workDiarySummary?.lastWeekSeconds]].map(([label, seconds]) => <div key={String(label)} className="rounded-md bg-slate-50 p-3"><dt className="text-[10px] font-bold uppercase tracking-[.1em] text-slate-400">{label}</dt><dd className="mt-1 text-sm font-bold tabular-nums text-slate-900">{formatWorkTime(typeof seconds === "number" ? seconds : undefined)}</dd></div>)}
+        </dl>
+      </div>}
 
       <div className="border-t border-slate-200 pt-5">
         <div className="flex items-center gap-2"><Users size={15} className="text-primary" /><h2 className="text-sm font-bold text-slate-900">Team members</h2></div>

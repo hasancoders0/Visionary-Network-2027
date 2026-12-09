@@ -9,7 +9,7 @@ This folder contains the Chrome Manifest V3 tracker. Clicking the toolbar icon o
 3. Click **Load unpacked** and select this repository's `extension` folder.
 4. Pin **V-Net Time Tracker** from the extensions menu.
 5. Start the app with its database configured, open a normal work page, and click the extension icon to open the side panel.
-6. Enter the app address (`http://localhost:3000` is the local default) and sign in using an active Visionary Network account.
+6. Sign in using an active Visionary Network account. The extension connects to `https://vnet-it.com` automatically; no app address entry is needed.
 7. Choose one of your assigned projects. **Full Screen** is the default under **Permission**; select **Current Browser** if you only want the active tab captured.
 8. Turn tracking on to begin a timer. Screenshots are captured at random intervals between 10 and 20 minutes (about four per hour on average) and a short sound plays after each capture. **Current Browser** captures the active tab. **Full Screen** opens Chrome's screen chooser and continues capturing if the side panel is closed. Keep the background capture tab open until tracking is stopped. Ending screen permission stops captures but leaves the timer running. Work time is saved to the database in 30-minute segments; turning tracking off saves the final partial segment. Today and This Week totals are loaded from the database and refresh after each successful save.
 9. Click the ↗ button to open the local screenshot diary. **Clear local screenshots** removes the saved images from this browser profile.
@@ -26,6 +26,7 @@ This folder contains the Chrome Manifest V3 tracker. Clicking the toolbar icon o
 - Starting and stopping tracking update the session in the current app server. Only finalized sessions count toward Today/This Week and diary hours. Screenshots from a current session can appear in the project diary as soon as they upload. If the network is unavailable, session actions and screenshots remain queued locally and retry when the connection returns or after sign-in.
 - Screenshots captured before a database work session exists remain local and cannot appear in the project diary.
 - In production, set `VISIONARY_EXTENSION_ORIGINS` on the app server to the allowed extension origin, for example `chrome-extension://<extension-id>`. The development server permits unpacked Chrome extensions for local testing.
+- For local development, change the `APP_BASE_URL` constant near the top of `sidepanel.js` to `http://localhost:3000` before loading the extension. Production users do not need to enter or configure an app address.
 
 ## Backblaze B2 configuration
 

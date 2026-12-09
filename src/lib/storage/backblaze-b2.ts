@@ -1,4 +1,4 @@
-import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 let cachedClient: S3Client | undefined;
@@ -36,6 +36,11 @@ export async function putWorkScreenshot(key: string, body: Uint8Array, contentTy
     ContentType: contentType,
     CacheControl: "private, max-age=0, no-store",
   }));
+}
+
+export async function deleteWorkScreenshot(key: string) {
+  const { bucket } = configuration();
+  await client().send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
 }
 
 export async function signWorkScreenshot(key: string) {

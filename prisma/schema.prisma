@@ -164,6 +164,10 @@ model User {
   clientProfile         ClientProfile?
   projectAssignments    ProjectAssignment[] @relation("ProjectAssignmentUser")
   workSessions          WorkSession[]
+  projectWorkTotals     ProjectWorkerWorkTotal[]
+  workerManualEntries   ProjectWorkerManualWorkEntry[] @relation("ProjectWorkerManualEntryWorker")
+  workerManualEntriesCreated ProjectWorkerManualWorkEntry[] @relation("ProjectWorkerManualEntryCreator")
+  workerManualEntriesUpdated ProjectWorkerManualWorkEntry[] @relation("ProjectWorkerManualEntryUpdater")
   assignmentsCreated    ProjectAssignment[] @relation("ProjectAssignmentCreator")
   assignmentsEnded      ProjectAssignment[] @relation("ProjectAssignmentEnder")
   manualWorkEntriesCreated ProjectManualWorkEntry[] @relation("ProjectManualWorkEntryCreator")
@@ -590,6 +594,7 @@ model Project {
   gitRepoUrl          String?     @db.Text
   briefHtml           String?     @db.Text
   teamMemberIds       String[]    @default([])
+  totalWorkSeconds   Int         @default(0)
   taskCounter         Int         @default(0)
   assets              Json?       @db.JsonB
   createdAt           DateTime    @default(now()) @db.Timestamptz(6)
@@ -603,7 +608,9 @@ model Project {
   followUps     FollowUp[]
   assignments   ProjectAssignment[]
   workSessions  WorkSession[]
+  workerWorkTotals ProjectWorkerWorkTotal[]
   manualWorkEntries ProjectManualWorkEntry[]
+  workerManualEntries ProjectWorkerManualWorkEntry[]
 
   @@index([clientId, status])
   @@index([status, updatedAt])
@@ -672,6 +679,21 @@ model WorkScreenshot {
   @@index([workSessionId, capturedAt])
 }
 
+/// Lifetime per-worker tracked time that survives work-session retention cleanup.
+model ProjectWorkerWorkTotal {
+  projectId        String   @db.Uuid
+  userId           String   @db.Uuid
+  totalWorkSeconds Int      @default(0)
+  createdAt        DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @db.Timestamptz(6)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([projectId, userId])
+  @@index([userId])
+}
+
 model ProjectManualWorkEntry {
   id          String   @id @default(uuid()) @db.Uuid
   projectId   String   @db.Uuid
@@ -688,6 +710,28 @@ model ProjectManualWorkEntry {
 
   @@unique([projectId, date])
   @@index([createdById, date])
+}
+
+/// Manual minutes assigned to an individual project worker and date.
+model ProjectWorkerManualWorkEntry {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @db.Uuid
+  userId      String   @db.Uuid
+  date        DateTime @db.Date
+  minutes     Int
+  createdById String   @db.Uuid
+  updatedById String   @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User    @relation("ProjectWorkerManualEntryWorker", fields: [userId], references: [id], onDelete: Restrict)
+  createdBy User    @relation("ProjectWorkerManualEntryCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy User    @relation("ProjectWorkerManualEntryUpdater", fields: [updatedById], references: [id], onDelete: Restrict)
+
+  @@unique([projectId, userId, date])
+  @@index([userId, date])
+  @@index([projectId, date])
 }
 
 model Task {

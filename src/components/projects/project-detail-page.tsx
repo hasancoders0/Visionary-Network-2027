@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { FolderKanban } from "lucide-react";
 import type { WorkspaceRecord } from "@/features/dashboard/workspace-preview-store";
 import { sanitizeRichHtml } from "@/components/cms/rich-content-editor";
@@ -9,13 +9,15 @@ import { ProjectDetailsPanel } from "@/components/projects/project-details-panel
 import { ProjectWorkspace } from "@/components/projects/project-workspace";
 import { ProjectWorkDiary } from "@/components/projects/project-work-diary";
 import { WorkspacePageLayout } from "@/components/layouts/workspace-page-layout";
-import { parseProjectTeam } from "@/features/projects/project-display-data";
 import { trailingNumericId } from "@/features/projects/project-routing";
+import type { ProjectWorkDiarySummary } from "@/components/work-diary/types";
 
 export function ProjectDetailPage({ projectId, canEditWorkDiary }: { projectId: string; canEditWorkDiary: boolean }) {
   const [project, setProject] = useState<WorkspaceRecord | null>(null);
+  const [workDiarySummary, setWorkDiarySummary] = useState<ProjectWorkDiarySummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const handleWorkDiarySummary = useCallback((summary: ProjectWorkDiarySummary) => setWorkDiarySummary(summary), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -37,7 +39,6 @@ export function ProjectDetailPage({ projectId, canEditWorkDiary }: { projectId: 
   if (!project) return <section className="rounded-md border border-border bg-white p-6 shadow-sm"><p role="alert" className="text-sm text-rose-700">{error || "This project is unavailable."}</p></section>;
 
   const data = project.data;
-  const teamMembers = parseProjectTeam(data.teamMembers);
   return <WorkspacePageLayout
     className="project-detail-layout"
     icon={<FolderKanban size={18} />}
@@ -46,10 +47,11 @@ export function ProjectDetailPage({ projectId, canEditWorkDiary }: { projectId: 
     headerAction={<span className="inline-flex w-fit whitespace-nowrap rounded-md bg-blue-50 px-3 py-1.5 text-xs font-bold text-primary">{project.status}</span>}
     leftPanelClassName="flex min-h-[520px] flex-col lg:min-h-[720px]"
     rightPanelLabel="Project details"
+    rightPanelBreakpoint="xl"
     leftPanel={<>
-      <section aria-labelledby="project-workspace-heading" className="min-h-[320px] flex-1"><ProjectWorkspace projectId={project.id} /></section>
-      <section aria-label="Project work diary" className="border-t border-slate-200 pt-5"><ProjectWorkDiary projectId={project.id} projectStartDate={data.startDate} canEditManual={canEditWorkDiary} teamMembers={teamMembers.map(({ id, name }) => ({ id: id || name, name }))} /></section>
+      <section aria-labelledby="project-workspace-heading" className="min-w-0 min-h-[320px] flex-1"><ProjectWorkspace projectId={project.id} /></section>
+      <section aria-label="Project work diary" className="min-w-0 border-t border-slate-200 pt-5"><ProjectWorkDiary projectId={project.id} projectStartDate={data.startDate} canEditManual={canEditWorkDiary} onSummaryChange={handleWorkDiarySummary} /></section>
     </>}
-    rightPanel={<ProjectDetailsPanel project={project} editHref={canEditWorkDiary ? `/projects/${encodeURIComponent(data.projectSlug || project.id)}/edit` : undefined} />}
+    rightPanel={<ProjectDetailsPanel project={project} workDiarySummary={workDiarySummary} editHref={canEditWorkDiary ? `/projects/${encodeURIComponent(data.projectSlug || project.id)}/edit` : undefined} />}
   />;
 }

@@ -95,11 +95,19 @@ export async function POST(request: Request) {
         select: { id: true, durationSeconds: true, endedAt: true },
       });
     } else if (action === "stop") {
-      const updated = await prisma.workSession.updateMany({
-        where: { id: sessionId, projectId: project.id, userId: user.id, endedAt: null },
-        data: { endedAt: endedAt!, durationSeconds, note },
+      const stopped = await prisma.$transaction(async (transaction) => {
+        const updated = await transaction.workSession.updateMany({
+          where: { id: sessionId, projectId: project.id, userId: user.id, endedAt: null },
+          data: { endedAt: endedAt!, durationSeconds, note },
+        });
+        const existing = await transaction.workSession.findUnique({ where: { id: sessionId }, select: { id: true, userId: true, projectId: true, durationSeconds: true, endedAt: true } });
+        if (updated.count === 1) {
+          await transaction.project.update({ where: { id: project.id }, data: { totalWorkSeconds: { increment: durationSeconds } } });
+          if (durationSeconds > 0) await transaction.projectWorkerWorkTotal.upsert({ where: { projectId_userId: { projectId: project.id, userId: user.id } }, create: { projectId: project.id, userId: user.id, totalWorkSeconds: durationSeconds }, update: { totalWorkSeconds: { increment: durationSeconds } } });
+        }
+        return { updated, existing };
       });
-      const existing = await prisma.workSession.findUnique({ where: { id: sessionId }, select: { id: true, userId: true, projectId: true, durationSeconds: true, endedAt: true } });
+      const { updated, existing } = stopped;
       if (!existing || existing.userId !== user.id || existing.projectId !== project.id || (updated.count === 0 && existing.endedAt?.getTime() !== endedAt!.getTime())) {
         return extensionCorsJson(request, { error: "The active work session could not be finalized." }, { status: 409 });
       }
@@ -114,6 +122,10 @@ export async function POST(request: Request) {
         if (!existing || existing.userId !== user.id || existing.projectId !== project.id || (updated.count === 0 && existing.endedAt?.getTime() !== endedAt!.getTime())) {
           return null;
         }
+        if (updated.count === 1) {
+          await transaction.project.update({ where: { id: project.id }, data: { totalWorkSeconds: { increment: durationSeconds } } });
+          if (durationSeconds > 0) await transaction.projectWorkerWorkTotal.upsert({ where: { projectId_userId: { projectId: project.id, userId: user.id } }, create: { projectId: project.id, userId: user.id, totalWorkSeconds: durationSeconds }, update: { totalWorkSeconds: { increment: durationSeconds } } });
+        }
         const next = await transaction.workSession.upsert({
           where: { id: body.nextSessionId as string },
           update: {},
@@ -124,12 +136,18 @@ export async function POST(request: Request) {
       });
       if (!session) return extensionCorsJson(request, { error: "The previous work session could not be finalized." }, { status: 409 });
     } else {
-      session = await prisma.workSession.upsert({
-        where: { id: sessionId },
-        update: {},
-        create: { id: sessionId, projectId: project.id, userId: user.id, assignmentId: assignment?.id, source: "TRACKED", startedAt, endedAt: endedAt!, durationSeconds, note },
-        select: { id: true, durationSeconds: true, endedAt: true },
+      session = await prisma.$transaction(async (transaction) => {
+        const existing = await transaction.workSession.findUnique({ where: { id: sessionId }, select: { id: true, userId: true, projectId: true, durationSeconds: true, endedAt: true } });
+        if (existing) return existing.userId === user.id && existing.projectId === project.id ? existing : null;
+        const created = await transaction.workSession.create({
+          data: { id: sessionId, projectId: project.id, userId: user.id, assignmentId: assignment?.id, source: "TRACKED", startedAt, endedAt: endedAt!, durationSeconds, note },
+          select: { id: true, durationSeconds: true, endedAt: true, userId: true, projectId: true },
+        });
+        await transaction.project.update({ where: { id: project.id }, data: { totalWorkSeconds: { increment: durationSeconds } } });
+        if (durationSeconds > 0) await transaction.projectWorkerWorkTotal.upsert({ where: { projectId_userId: { projectId: project.id, userId: user.id } }, create: { projectId: project.id, userId: user.id, totalWorkSeconds: durationSeconds }, update: { totalWorkSeconds: { increment: durationSeconds } } });
+        return created;
       });
+      if (!session) return extensionCorsJson(request, { error: "This work session ID is already assigned to another session." }, { status: 409 });
     }
     return extensionCorsJson(request, { session }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {

@@ -1,8 +1,8 @@
+const APP_BASE_URL = "https://vnet-it.com";
 const loginView = document.getElementById("loginView");
 const trackerView = document.getElementById("trackerView");
 const accountHeader = document.getElementById("accountHeader");
 const loginForm = document.getElementById("loginForm");
-const apiUrlInput = document.getElementById("apiUrl");
 const identityInput = document.getElementById("identity");
 const passwordInput = document.getElementById("password");
 const loginButton = document.getElementById("loginButton");
@@ -73,7 +73,7 @@ function playCaptureSound() {
 function showMessage(text, isError = false) {
   message.textContent = text;
   message.classList.toggle("error", isError);
-  if (text) setTimeout(() => { if (message.textContent === text) message.textContent = ""; }, 5000);
+  if (text) setTimeout(() => { if (message.textContent === text) message.textContent = ""; }, isError ? 15000 : 5000);
 }
 
 function send(action, data = {}) {
@@ -155,14 +155,6 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   preparedCaptureTabId = null;
 });
 
-function normalizeApiUrl(value) {
-  const url = new URL(value.trim());
-  if (url.protocol !== "https:" && !(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname))) {
-    throw new Error("Use HTTPS for the app address. HTTP is accepted only for localhost.");
-  }
-  return url.origin;
-}
-
 async function requestApi(baseUrl, path, { token, ...options } = {}) {
   const headers = new Headers(options.headers || {});
   if (token) headers.set("Authorization", `Bearer ${token}`);
@@ -170,6 +162,15 @@ async function requestApi(baseUrl, path, { token, ...options } = {}) {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(body.error || "The app server could not complete this request.");
   return body;
+}
+
+function isPreviousLocalAppUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname);
+  } catch {
+    return false;
+  }
 }
 
 function avatarFor(user) {
@@ -370,7 +371,7 @@ loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   loginButton.disabled = true;
   try {
-    const baseUrl = normalizeApiUrl(apiUrlInput.value);
+    const baseUrl = APP_BASE_URL;
     const { token, user, expiresAt } = await requestApi(baseUrl, "/api/auth/extension-login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -510,9 +511,21 @@ chrome.runtime.onMessage.addListener((incoming) => {
 });
 
 async function initialize() {
-  const saved = await chrome.storage.local.get(["apiBaseUrl", "extensionToken", "extensionExpiresAt", "extensionUser", "selectedProject"]);
-  apiUrlInput.value = saved.apiBaseUrl || "http://localhost:3000";
+  const saved = await chrome.storage.local.get(["apiBaseUrl", "extensionToken", "extensionExpiresAt", "extensionUser", "selectedProject", "tracking"]);
+  if (!saved.tracking && saved.apiBaseUrl && saved.apiBaseUrl.replace(/\/$/, "") !== APP_BASE_URL) {
+    // When upgrading from the old localhost default, release that server-side
+    // lock before replacing the saved token. Only contact known local hosts.
+    if (saved.extensionToken && isPreviousLocalAppUrl(saved.apiBaseUrl)) {
+      await requestApi(saved.apiBaseUrl, "/api/auth/extension-logout", { token: saved.extensionToken, method: "POST" }).catch(() => {});
+    }
+    await chrome.storage.local.remove(["extensionToken", "extensionExpiresAt", "extensionUser", "selectedProject"]);
+    await chrome.storage.local.set({ apiBaseUrl: APP_BASE_URL });
+    loginView.hidden = false;
+    trackerView.hidden = true;
+    return;
+  }
   if (!saved.extensionToken || !saved.apiBaseUrl) {
+    await chrome.storage.local.set({ apiBaseUrl: APP_BASE_URL });
     loginView.hidden = false;
     trackerView.hidden = true;
     return;

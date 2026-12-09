@@ -1,0 +1,4 @@
+---
+deployment:
+  tasks:
+    - /bin/bash -lc 'source /home/jssgyysc/nodevenv/Visionary-Network-2027/26/bin/activate && cd /home/jssgyysc/Visionary-Network-2027 && npm ci --include=dev && npm run db:generate && NODE_OPTIONS=--max-old-space-size=512 npm run build'
