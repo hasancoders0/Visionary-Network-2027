@@ -15,7 +15,7 @@ async function getTaskAccess(taskId: string, userId: string, role: string) {
   if (!task) return { task: null, allowed: false };
   const client = role === "CLIENT" ? await prisma.clientProfile.findUnique({ where: { userId }, select: { id: true } }) : null;
   const allowed = role === "ADMIN"
-    || (role === "EMPLOYEE" && (task.assigneeUserId === userId || task.assignments.some((assignment) => assignment.userId === userId)))
+    || ((role === "EMPLOYEE" || role === "SALESPERSON") && (task.assigneeUserId === userId || task.assignments.some((assignment) => assignment.userId === userId)))
     || Boolean(client && (task.assigneeClientId === client.id || task.project?.clientId === client.id));
   return { task, allowed };
 }

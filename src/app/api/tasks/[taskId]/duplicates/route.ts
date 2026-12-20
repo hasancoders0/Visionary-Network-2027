@@ -14,7 +14,7 @@ export async function GET(request: Request, context: Context) {
     if (!current?.projectId || !current.project) return NextResponse.json({ error: "This task is not connected to a project." }, { status: 404 });
     const client = user.role === "CLIENT" ? await prisma.clientProfile.findUnique({ where: { userId: user.id }, select: { id: true } }) : null;
     const allowed = user.role === "ADMIN"
-      || (user.role === "EMPLOYEE" && current.project.teamMemberIds.includes(user.id))
+      || ((user.role === "EMPLOYEE" || user.role === "SALESPERSON") && (current.assigneeUserId === user.id || current.assignments.some((assignment) => assignment.userId === user.id)))
       || Boolean(client && client.id === current.project.clientId);
     if (!allowed) return NextResponse.json({ error: "You do not have access to this project." }, { status: 403 });
     const query = new URL(request.url).searchParams.get("q")?.trim() ?? "";

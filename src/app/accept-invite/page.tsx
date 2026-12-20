@@ -2,7 +2,7 @@ import { InviteRegistrationForm } from "@/components/authentication/invite-regis
 
 export const metadata = { title: "Accept invitation" };
 
-export default async function AcceptInvitePage({ searchParams }: { searchParams: Promise<{ invite?: string }> }) {
-  const { invite } = await searchParams;
-  return <InviteRegistrationForm inviteId={invite} />;
+export default async function AcceptInvitePage({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
+  const { token } = await searchParams;
+  return <InviteRegistrationForm token={token} />;
 }

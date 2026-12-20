@@ -12,7 +12,7 @@ import { loadWorkspaceRecords, saveWorkspaceRecords, type WorkspaceRecord } from
 const inputClass = "mt-2 h-11 w-full rounded-md border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-4 focus:ring-primary/10";
 const labelClass = "block text-xs font-semibold text-slate-700";
 
-export function LeadForm() {
+export function LeadForm({ leadId }: { leadId?: string }) {
   const router = useRouter();
   const [session, setSession] = useState<PreviewSession>({ role: "admin", email: "", name: "" });
   const [sessionReady, setSessionReady] = useState(false);
@@ -26,9 +26,35 @@ export function LeadForm() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    setSession(getPreviewSession());
-    setSessionReady(true);
-  }, []);
+    const active = getPreviewSession();
+    setSession(active);
+    if (!leadId) {
+      setSessionReady(true);
+      return;
+    }
+    let cancelled = false;
+    const applyRecord = (record: WorkspaceRecord) => {
+      setContactName(record.title);
+      setCompany(record.data.company ?? "");
+      setEmail(record.data.email ?? "");
+      setPhone(record.data.phone ?? "");
+      setLocation(record.data.location ?? "");
+      setSource((record.data.source ?? "") as (typeof leadSources)[number] | "");
+      setNotes(record.data.notes ?? "");
+    };
+    void fetch("/api/workspace-records/leads", { cache: "no-store" }).then(async (response) => {
+      const result = await response.json() as { records?: WorkspaceRecord[]; error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Could not load this lead.");
+      const record = result.records?.find((item) => item.id === leadId);
+      if (!record) throw new Error("This lead could not be found or you do not have access to it.");
+      if (!cancelled) applyRecord(record);
+    }).catch((loadError: unknown) => {
+      const localRecord = loadWorkspaceRecords("leads").find((item) => item.id === leadId);
+      if (!cancelled && localRecord) applyRecord(localRecord);
+      else if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Could not load this lead.");
+    }).finally(() => { if (!cancelled) setSessionReady(true); });
+    return () => { cancelled = true; };
+  }, [leadId]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -50,6 +76,21 @@ export function LeadForm() {
       owner: session.name,
       ownerEmail: session.email,
     };
+    if (leadId) {
+      const localRecords = loadWorkspaceRecords("leads");
+      const local = localRecords.find((item) => item.id === leadId);
+      if (local) {
+        saveWorkspaceRecords("leads", localRecords.map((item) => item.id === leadId ? { ...item, title: contactName.trim(), data: { ...item.data, ...data, status: item.status } } : item));
+        router.push("/leads");
+        return;
+      }
+      void fetch("/api/workspace-records/leads", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "edit", id: leadId, contactName: contactName.trim(), companyName: company.trim(), email: email.trim().toLowerCase(), phone: phone.trim(), location: location.trim(), source, notesHtml: sanitizeRichHtml(notes) }) }).then(async (response) => {
+        const result = await response.json() as { error?: string };
+        if (!response.ok) throw new Error(result.error ?? "Could not save this lead.");
+        router.push("/leads");
+      }).catch((saveError: unknown) => setError(saveError instanceof Error ? saveError.message : "Could not save this lead."));
+      return;
+    }
     const record: WorkspaceRecord = {
       id: `lead-${crypto.randomUUID()}`,
       title: contactName.trim(),
@@ -64,14 +105,15 @@ export function LeadForm() {
   }
 
   if (!sessionReady) return <div className="rounded-md border border-border bg-white p-6 text-sm text-slate-500">Loading workspace…</div>;
-  if (session.role !== "admin" && session.role !== "salesperson") return <section className="mx-auto max-w-3xl rounded-md border border-border bg-white p-6 shadow-sm"><p className="text-[10px] font-bold uppercase tracking-[.16em] text-primary">Access restricted</p><h2 className="mt-2 font-heading text-xl font-bold text-slate-900">You can’t add a lead</h2><p className="mt-2 text-sm text-slate-500">Your workspace role does not have permission for this action.</p><Link href="/leads" className="mt-5 inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white">Back to leads<ArrowLeft size={14}/></Link></section>;
+  if (session.role !== "admin" && session.role !== "salesperson") return <section className="mx-auto max-w-3xl rounded-md border border-border bg-white p-6 shadow-sm"><p className="text-[10px] font-bold uppercase tracking-[.16em] text-primary">Access restricted</p><h2 className="mt-2 font-heading text-xl font-bold text-slate-900">{leadId ? "You can’t edit this lead" : "You can’t add a lead"}</h2><p className="mt-2 text-sm text-slate-500">Your workspace role does not have permission for this action.</p><Link href="/leads" className="mt-5 inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white">Back to leads<ArrowLeft size={14}/></Link></section>;
+  if (leadId && error && !contactName) return <section className="rounded-md border border-rose-200 bg-white p-6 shadow-sm"><h2 className="font-heading text-lg font-bold text-slate-900">Could not open this lead</h2><p className="mt-2 text-sm text-rose-700">{error}</p><Link href="/leads" className="mt-5 inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white">Back to leads<ArrowLeft size={14}/></Link></section>;
 
   return <div className="mx-auto max-w-4xl space-y-5">
     <div>
       <Link href="/leads" className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 transition hover:text-primary"><ArrowLeft size={14}/>Back to leads</Link>
       <p className="mt-5 text-[10px] font-bold uppercase tracking-[.18em] text-primary">Sales workspace</p>
-      <h2 className="mt-2 font-heading text-3xl font-extrabold tracking-tight text-slate-950">Add a lead</h2>
-      <p className="mt-2 text-sm leading-6 text-slate-500">Save a potential client’s contact details so your team can follow up and build an opportunity.</p>
+      <h2 className="mt-2 font-heading text-3xl font-extrabold tracking-tight text-slate-950">{leadId ? "Edit lead" : "Add a lead"}</h2>
+      <p className="mt-2 text-sm leading-6 text-slate-500">{leadId ? "Update this lead’s contact details and context." : "Save a potential client’s contact details so your team can follow up and build an opportunity."}</p>
     </div>
 
     <form onSubmit={submit} className="space-y-5">
@@ -93,8 +135,8 @@ export function LeadForm() {
       </section>
 
       {error && <p role="alert" className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">{error}</p>}
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Link href="/leads" className="inline-flex h-10 items-center justify-center rounded-md border border-slate-200 px-4 text-xs font-semibold text-slate-600 hover:bg-slate-50">Cancel</Link><button type="submit" className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"><Plus size={14}/>Save lead</button></div>
-      <p className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] leading-5 text-amber-900">Leads are saved in this browser preview only. Database sharing, contact history, and automated follow-ups will be connected later.</p>
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Link href="/leads" className="inline-flex h-10 items-center justify-center rounded-md border border-slate-200 px-4 text-xs font-semibold text-slate-600 hover:bg-slate-50">Cancel</Link><button type="submit" className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"><Plus size={14}/>{leadId ? "Save changes" : "Save lead"}</button></div>
+      {!leadId && <p className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] leading-5 text-amber-900">Leads are saved in this browser preview only. Database sharing, contact history, and automated follow-ups will be connected later.</p>}
     </form>
   </div>;
 }

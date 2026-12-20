@@ -82,10 +82,16 @@ export function TaskCreateForm({ taskId }: { taskId?: string } = {}) {
         const emails = (selected.data.teamEmployeeEmails ?? "").split(/[;,]/).map((email) => email.trim()).filter(Boolean);
         const names = (selected.data.teamMemberNames ?? "").split(",").map((name) => name.trim());
         const projectAssignees = emails.map((email, index) => ({ email, name: names[index] || email }));
-        let selectedEmails = activeSession.role === "employee"
+        let selectedEmails = activeSession.role === "employee" || activeSession.role === "salesperson"
           ? projectAssignees.filter((person) => person.email.toLowerCase() === activeSession.email.toLowerCase()).map((person) => person.email)
           : projectAssignees.map((person) => person.email);
         if (taskToEdit) {
+          const assignedEmails = (taskToEdit.data.assigneeEmail ?? "").split(/[;,]/).map((email) => email.trim()).filter(Boolean);
+          const taskAssigneeEmails = assignedEmails.filter((email) => emails.some((memberEmail) => memberEmail.toLowerCase() === email.toLowerCase()));
+          const canEditTask = activeSession.role === "admin"
+            || ((activeSession.role === "employee" || activeSession.role === "salesperson") && assignedEmails.some((email) => email.toLowerCase() === activeSession.email.toLowerCase()))
+            || (activeSession.role === "client" && taskToEdit.data.createdByEmail?.toLowerCase() === activeSession.email.toLowerCase());
+          if (!canEditTask) throw new Error("You can edit only tasks assigned to you or tasks you created.");
           setTitle(taskToEdit.title);
           setDescription(taskToEdit.data.description ?? "");
           setPriority(priorities.find((item) => item.toLowerCase() === taskToEdit.data.priority?.toLowerCase()) ?? "Normal");
@@ -100,7 +106,7 @@ export function TaskCreateForm({ taskId }: { taskId?: string } = {}) {
             const parsedLabels = JSON.parse(taskToEdit.data.labels ?? "[]") as unknown;
             setSelectedLabels(Array.isArray(parsedLabels) ? parsedLabels.filter((label): label is string => typeof label === "string" && labels.includes(label)) : []);
           } catch { setSelectedLabels([]); }
-          selectedEmails = (taskToEdit.data.assigneeEmail ?? "").split(/[;,]/).map((email) => email.trim()).filter((email) => emails.some((memberEmail) => memberEmail.toLowerCase() === email.toLowerCase()));
+          selectedEmails = taskAssigneeEmails;
         }
         setProject(selected);
         setAssignees(projectAssignees);
@@ -123,8 +129,9 @@ export function TaskCreateForm({ taskId }: { taskId?: string } = {}) {
     return () => document.removeEventListener("pointerdown", closeDropdownsOutside);
   }, []);
 
-  const employeeOwnTask = session.role === "employee";
-  const selectableAssignees = useMemo(() => employeeOwnTask ? assignees.filter((person) => person.email.toLowerCase() === session.email.toLowerCase()) : assignees, [assignees, employeeOwnTask, session.email]);
+  const assignedMemberOwnTask = session.role === "employee" || session.role === "salesperson";
+  const canAssignMembers = session.role === "admin";
+  const selectableAssignees = useMemo(() => assignedMemberOwnTask ? assignees.filter((person) => person.email.toLowerCase() === session.email.toLowerCase()) : assignees, [assignees, assignedMemberOwnTask, session.email]);
 
   useEffect(() => {
     if (!taskId || taskStatus !== "Duplicate") return;
@@ -147,7 +154,7 @@ export function TaskCreateForm({ taskId }: { taskId?: string } = {}) {
   }, [taskId]);
 
   function toggleAssignee(email: string) {
-    if (employeeOwnTask || session.role === "client") return;
+    if (!canAssignMembers) return;
     setAssigneeEmails((current) => current.includes(email) ? current.filter((item) => item !== email) : [...current, email]);
   }
 
@@ -158,7 +165,7 @@ export function TaskCreateForm({ taskId }: { taskId?: string } = {}) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    if (!projectId || !assigneeEmails.length) {
+    if (!projectId || ((!taskId || canAssignMembers) && !assigneeEmails.length)) {
       setError(assignees.length ? "Choose a project team member to assign this task." : "Add an employee to this project before creating a task.");
       return;
     }
@@ -239,11 +246,11 @@ export function TaskCreateForm({ taskId }: { taskId?: string } = {}) {
           </div>
         </details>}
         <details data-task-create-dropdown className="group relative">
-          <summary aria-label="Assign task" className="flex h-9 cursor-pointer list-none items-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50 [&::-webkit-details-marker]:hidden"><UserRound size={14} className="text-slate-500" />Assign{assigneeEmails.length > 0 && <span className="text-slate-400">{assigneeEmails.length}</span>}<ChevronDown size={13} className="text-slate-400" /></summary>
+          <summary aria-label="Assign task" className={`flex h-9 list-none items-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 [&::-webkit-details-marker]:hidden ${canAssignMembers ? "cursor-pointer transition hover:bg-slate-50" : "cursor-default"}`}><UserRound size={14} className="text-slate-500" />Assign{assigneeEmails.length > 0 && <span className="text-slate-400">{assigneeEmails.length}</span>}{canAssignMembers && <ChevronDown size={13} className="text-slate-400" />}</summary>
           <div className="absolute bottom-11 left-0 z-30 w-64 rounded-md border border-slate-200 bg-white p-2 shadow-lg">
             <p className="px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Project members</p>
-            <div className="max-h-56 space-y-0.5 overflow-y-auto">{selectableAssignees.length ? selectableAssignees.map((person) => <label key={person.email} className={`flex items-center gap-2 rounded px-2 py-2 text-xs text-slate-700 ${employeeOwnTask || session.role === "client" ? "cursor-default" : "cursor-pointer hover:bg-slate-50"}`}><input type="checkbox" checked={assigneeEmails.includes(person.email)} disabled={employeeOwnTask || session.role === "client"} onChange={() => toggleAssignee(person.email)} className="size-4 rounded border-slate-300 text-primary focus:ring-primary/20 disabled:opacity-70" /><span className="min-w-0 flex-1 truncate">{person.name}{employeeOwnTask ? " · you" : ""}</span>{assigneeEmails.includes(person.email) && <Check size={13} className="text-primary" />}</label>) : <p className="px-2 py-2 text-xs text-slate-500">No project employees available.</p>}</div>
-            <p className="border-t border-slate-100 px-2 pt-2 text-[10px] leading-4 text-slate-500">{taskId ? "Current assignees for this task" : employeeOwnTask ? "Assigned to you" : session.role === "client" ? "All project members are assigned" : "All project members selected by default"}</p>
+            <div className="max-h-56 space-y-0.5 overflow-y-auto">{selectableAssignees.length ? selectableAssignees.map((person) => <label key={person.email} className={`flex items-center gap-2 rounded px-2 py-2 text-xs text-slate-700 ${canAssignMembers ? "cursor-pointer hover:bg-slate-50" : "cursor-default"}`}><input type="checkbox" checked={assigneeEmails.includes(person.email)} disabled={!canAssignMembers} onChange={() => toggleAssignee(person.email)} className="size-4 rounded border-slate-300 text-primary focus:ring-primary/20 disabled:opacity-70" /><span className="min-w-0 flex-1 truncate">{person.name}{assignedMemberOwnTask ? " · you" : ""}</span>{assigneeEmails.includes(person.email) && <Check size={13} className="text-primary" />}</label>) : <p className="px-2 py-2 text-xs text-slate-500">No project members available.</p>}</div>
+            <p className="border-t border-slate-100 px-2 pt-2 text-[10px] leading-4 text-slate-500">{canAssignMembers ? taskId ? "Only admins can change task assignees" : "Choose the project members responsible for this task" : taskId ? "Only admins can change task assignees" : assignedMemberOwnTask ? "Assigned only to you" : session.role === "client" ? "All project members are assigned" : "Task assignment is managed by an admin"}</p>
           </div>
         </details>
 
@@ -266,7 +273,7 @@ export function TaskCreateForm({ taskId }: { taskId?: string } = {}) {
         <div className="ml-auto flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
           {!taskId && <label className="mr-auto inline-flex cursor-pointer items-center gap-2 px-1 text-xs text-slate-600 sm:mr-2"><input type="checkbox" checked={createMore} onChange={(event) => setCreateMore(event.target.checked)} className="size-4 rounded border-slate-300 text-primary focus:ring-primary/20" />Create more</label>}
           <button type="button" onClick={() => router.push(projectHref)} className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">Cancel</button>
-          <button type="submit" disabled={saving || !assigneeEmails.length} className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"><Plus size={15} />{saving ? taskId ? "Saving…" : "Creating…" : taskId ? "Save changes" : "Create task"}</button>
+          <button type="submit" disabled={saving || ((!taskId || canAssignMembers) && !assigneeEmails.length)} className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"><Plus size={15} />{saving ? taskId ? "Saving…" : "Creating…" : taskId ? "Save changes" : "Create task"}</button>
         </div>
       </div>
       {taskId && taskStatus === "Duplicate" && <section className="rounded-md border border-slate-200 p-4">

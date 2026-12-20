@@ -19,39 +19,39 @@ export function TeamInvitationForm() {
   const [title, setTitle] = useState("");
   const [canManageSite, setCanManageSite] = useState(false);
   const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
 
-  function submitInvite(event: FormEvent<HTMLFormElement>) {
+  async function submitInvite(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    const members = loadTeamMembers();
     const normalizedBusinessEmail = businessEmail.trim().toLowerCase();
     const normalizedPersonalEmail = personalEmail.trim().toLowerCase();
-    if (members.some((member) => !member.removedAt && member.email.toLowerCase() === normalizedBusinessEmail)) {
-      setError("An account or invitation already exists for this business email.");
-      return;
+    setSending(true);
+    try {
+      const roleCode = role === "Admin" ? "ADMIN" : role === "Salesperson" ? "SALESPERSON" : "EMPLOYEE";
+      const response = await fetch("/api/invitations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "team", name: name.trim(), email: normalizedPersonalEmail, businessEmail: normalizedBusinessEmail, role: roleCode, employmentType, title: title.trim(), canManageSite: role === "Admin" || (role === "Employee" && canManageSite) }) });
+      const result = await response.json() as { error?: string; invitationId?: string; acceptUrl?: string };
+      if (!response.ok || !result.invitationId || !result.acceptUrl) throw new Error(result.error || "Could not send this invitation.");
+      const invitation: TeamMemberRecord = {
+        id: result.invitationId,
+        name: name.trim(),
+        personalEmail: normalizedPersonalEmail,
+        email: normalizedBusinessEmail,
+        role,
+        employmentType,
+        title: title.trim(),
+        canManageSite: role === "Admin" || (role === "Employee" && canManageSite),
+        publicProfile: false,
+        profileComplete: false,
+        status: "Invitation pending",
+      };
+      saveTeamMembers([...loadTeamMembers().filter((member) => member.id !== invitation.id), invitation]);
+      router.push(`/team-management?invite=${encodeURIComponent(result.acceptUrl)}`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not send this invitation.");
+    } finally {
+      setSending(false);
     }
-    if (members.some((member) => !member.removedAt && member.personalEmail?.toLowerCase() === normalizedPersonalEmail)) {
-      setError("An account or invitation already exists for this personal email.");
-      return;
-    }
-
-    const id = `invite-${crypto.randomUUID()}`;
-    const invitation: TeamMemberRecord = {
-      id,
-      name: name.trim(),
-      personalEmail: normalizedPersonalEmail,
-      email: normalizedBusinessEmail,
-      role,
-      employmentType,
-      title: title.trim(),
-      // Administrators already have full workspace and website access.
-      canManageSite: role === "Admin" || (role === "Employee" && canManageSite),
-      publicProfile: false,
-      profileComplete: false,
-      status: "Invitation pending",
-    };
-    saveTeamMembers([...members, invitation]);
-    router.push(`/team-management?invite=${encodeURIComponent(id)}`);
   }
 
   return (
@@ -75,8 +75,8 @@ export function TeamInvitationForm() {
         {role === "Admin" && <p className="rounded-md border border-blue-100 bg-blue-50/50 px-4 py-3 text-xs leading-5 text-slate-600">Administrators have full access to workspace administration and website management.</p>}
 
         {error && <p role="alert" className="rounded-md border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs font-medium text-rose-700">{error}</p>}
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Link href="/team-management" className="inline-flex h-10 items-center justify-center rounded-md border border-slate-200 px-4 text-xs font-semibold text-slate-600 hover:bg-slate-50">Cancel</Link><button type="submit" className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white hover:bg-primary-hover"><Mail size={14} />Create invitation</button></div>
-        <p className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] leading-5 text-amber-900">Email delivery is not configured yet. This invitation is prepared in the current browser preview and cannot be accepted from another device until email and database services are connected.</p>
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Link href="/team-management" className="inline-flex h-10 items-center justify-center rounded-md border border-slate-200 px-4 text-xs font-semibold text-slate-600 hover:bg-slate-50">Cancel</Link><button type="submit" disabled={sending} className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white hover:bg-primary-hover disabled:opacity-60">{sending ? "Sending invitation…" : <><Mail size={14} />Send invitation</>}</button></div>
+        <p className="rounded-md border border-slate-200 bg-slate-50 px-4 py-3 text-[11px] leading-5 text-slate-600">Invitation emails are sent from the workspace mailbox to the member’s personal email. The member signs in with their business email after accepting.</p>
       </form>
     </div>
   );

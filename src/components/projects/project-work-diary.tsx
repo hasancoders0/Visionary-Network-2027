@@ -46,6 +46,6 @@ export function ProjectWorkDiary({ projectId, projectStartDate, canEditManual, o
   return <>
     {error && <p role="alert" className="mb-4 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">{error}</p>}
     {loading && <p className="mb-4 text-xs text-slate-500">Loading saved work sessions…</p>}
-    <WorkDiary entries={entries} members={members} manualMinutesByWorkerAndDate={manualMinutesByWorkerAndDate} projectStartDate={projectStartDate} dailyLimitHours={8} weeklyLimitHours={52} retentionMonths={1} canEditManual={canEditManual} onSaveManual={saveManualTime} />
+    <WorkDiary entries={entries} members={members} manualMinutesByWorkerAndDate={manualMinutesByWorkerAndDate} projectStartDate={projectStartDate} dailyLimitHours={8} weeklyLimitHours={52} canEditManual={canEditManual} onSaveManual={saveManualTime} />
   </>;
 }

@@ -11,6 +11,8 @@ type CalendarDatePickerProps = {
   className?: string;
   placeholder?: string;
   ariaLabel?: string;
+  openOnMount?: boolean;
+  popoverPlacement?: "top" | "bottom";
 };
 
 const weekdays = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
@@ -29,7 +31,7 @@ function formatDate(value: string) {
   return date ? new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }).format(date) : "";
 }
 
-export function CalendarDatePicker({ value, onChange, min, required = false, className = "h-11 w-full rounded-md border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-4 focus:ring-primary/10", placeholder = "dd-Mmm-yyyy", ariaLabel = "Choose date" }: CalendarDatePickerProps) {
+export function CalendarDatePicker({ value, onChange, min, required = false, className = "h-11 w-full rounded-md border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-4 focus:ring-primary/10", placeholder = "dd-Mmm-yyyy", ariaLabel = "Choose date", openOnMount = false, popoverPlacement = "bottom" }: CalendarDatePickerProps) {
   const [open, setOpen] = useState(false);
   const selectedDate = parseDate(value);
   const [visibleMonth, setVisibleMonth] = useState(() => {
@@ -37,6 +39,11 @@ export function CalendarDatePicker({ value, onChange, min, required = false, cla
     return new Date(initial.getFullYear(), initial.getMonth(), 1);
   });
   const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!openOnMount) return;
+    setOpen(true);
+  }, [openOnMount]);
 
   useEffect(() => {
     if (!open) return;
@@ -92,11 +99,11 @@ export function CalendarDatePicker({ value, onChange, min, required = false, cla
       onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); showCalendar(); } }}
       className={`${className} cursor-pointer pr-11`}
     />
-    <button type="button" aria-label={ariaLabel} aria-haspopup="dialog" aria-expanded={open} onClick={showCalendar} className="absolute right-0 top-0 inline-flex h-11 w-11 items-center justify-center rounded-r-md text-slate-500 transition hover:bg-slate-50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
+    <button type="button" aria-label={ariaLabel} aria-haspopup="dialog" aria-expanded={open} onClick={showCalendar} className="absolute right-0 top-0 inline-flex h-full w-9 items-center justify-center rounded-r-md text-slate-500 transition hover:bg-slate-50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
       <CalendarDays size={17} strokeWidth={1.8} />
     </button>
 
-    {open && <div role="dialog" aria-label="Choose a date" className="absolute left-0 top-[calc(100%+8px)] z-50 w-[min(20rem,calc(100vw-2rem))] rounded-md border border-slate-200 bg-white p-4 shadow-xl shadow-slate-900/10">
+    {open && <div role="dialog" aria-label="Choose a date" className={`absolute left-0 z-50 w-[min(20rem,calc(100vw-2rem))] rounded-md border border-slate-200 bg-white p-4 shadow-xl shadow-slate-900/10 ${popoverPlacement === "top" ? "bottom-[calc(100%+8px)]" : "top-[calc(100%+8px)]"}`}>
       <div className="mb-4 flex items-center justify-between">
         <button type="button" onClick={() => changeMonth(-1)} aria-label="Previous month" className="inline-flex size-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900"><ChevronLeft size={17} /></button>
         <p className="text-sm font-bold text-slate-900">{new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(visibleMonth)}</p>

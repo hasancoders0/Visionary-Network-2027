@@ -20,6 +20,7 @@ type RichContentEditorProps = {
   onChange: (html: string) => void;
   ariaLabel?: string;
   placeholder?: string;
+  compact?: boolean;
 };
 
 const allowedTags = new Set([
@@ -80,7 +81,7 @@ export function sanitizeRichHtml(input: string) {
   return template.innerHTML;
 }
 
-export function RichContentEditor({ value, onChange, ariaLabel = "Article rich text content", placeholder = "Write your article. Use the toolbar to format text, add images, and build columns." }: RichContentEditorProps) {
+export function RichContentEditor({ value, onChange, ariaLabel = "Article rich text content", placeholder = "Write your article. Use the toolbar to format text, add images, and build columns.", compact = false }: RichContentEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const savedRangeRef = useRef<Range | null>(null);
@@ -354,9 +355,9 @@ export function RichContentEditor({ value, onChange, ariaLabel = "Article rich t
         </div>
       </div>
       {mode === "visual" ? (
-        <div ref={editorRef} role="textbox" aria-label={ariaLabel} aria-multiline="true" contentEditable suppressContentEditableWarning onInput={syncEditor} data-placeholder={placeholder} className="rich-content min-h-[360px] px-5 py-5 text-sm leading-7 text-slate-700 outline-none sm:px-7 sm:py-7" />
+        <div ref={editorRef} role="textbox" aria-label={ariaLabel} aria-multiline="true" contentEditable suppressContentEditableWarning onInput={syncEditor} data-placeholder={placeholder} className={`rich-content ${compact ? "min-h-[140px] px-4 py-3 sm:px-5 sm:py-4" : "min-h-[360px] px-5 py-5 sm:px-7 sm:py-7"} text-sm leading-7 text-slate-700 outline-none`} />
       ) : (
-        <textarea aria-label={`${ariaLabel} HTML source`} value={value} onChange={(event) => onChange(event.target.value)} spellCheck={false} className="min-h-[360px] w-full resize-y bg-slate-950 p-5 font-mono text-xs leading-6 text-emerald-100 outline-none sm:p-7" />
+        <textarea aria-label={`${ariaLabel} HTML source`} value={value} onChange={(event) => onChange(event.target.value)} spellCheck={false} className={`${compact ? "min-h-[140px] p-4 sm:p-5" : "min-h-[360px] p-5 sm:p-7"} w-full resize-y bg-slate-950 font-mono text-xs leading-6 text-emerald-100 outline-none`} />
       )}
       <div className="flex flex-col gap-1 border-t border-slate-100 bg-slate-50/70 px-4 py-2.5 text-[11px] leading-5 text-slate-500 sm:flex-row sm:items-center sm:justify-between">
         <span>Visual editor supports formatted text, links, images, and two-column sections.</span>

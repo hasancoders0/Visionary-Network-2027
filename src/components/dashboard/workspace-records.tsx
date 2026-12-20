@@ -2,19 +2,19 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { BriefcaseBusiness, CheckSquare2, Plus, TrendingUp, WalletCards } from "lucide-react";
+import { BriefcaseBusiness, CheckSquare2, Pencil, Plus, TrendingUp, WalletCards } from "lucide-react";
 import { type DemoRole } from "@/features/authentication/demo-accounts";
 import { getPreviewSession, type PreviewSession } from "@/features/authentication/session-preview";
-import type { WorkspaceModule, WorkspaceRecord } from "@/features/dashboard/workspace-preview-store";
+import { loadWorkspaceRecords, saveWorkspaceRecords, type WorkspaceModule, type WorkspaceRecord } from "@/features/dashboard/workspace-preview-store";
 import { projectStatuses } from "@/features/projects/project-options";
 import { leadStatuses } from "@/features/leads/lead-options";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { ProjectDirectoryPreview } from "@/components/projects/project-directory-preview";
 import { TaskDirectoryPreview } from "@/components/tasks/task-directory-preview";
-import { TaskAssigneeInitials } from "@/components/tasks/task-assignee-initials";
-import { TaskPriorityIndicator } from "@/components/tasks/task-priority-indicator";
+import { TodoDirectoryPreview } from "@/components/todo/todo-directory-preview";
 import { TaskStatusIndicator } from "@/components/tasks/task-status-indicator";
 import { WorkspacePageLayout } from "@/components/layouts/workspace-page-layout";
+import { WorkspaceRecordPreview } from "@/components/dashboard/workspace-record-preview";
 
 type ModuleConfig = { title: string; description: string; eyebrow: string; createLabel: string; icon: typeof BriefcaseBusiness; fields: { name: string; label: string; kind?: "text" | "email" | "number" | "date" | "url" | "textarea" | "richtext" | "select"; required?: boolean; options?: string[]; placeholder?: string }[]; statusField: string; statuses: string[] };
 
@@ -32,7 +32,7 @@ const configs: Record<WorkspaceModule, ModuleConfig> = {
 function canCreate(module: WorkspaceModule, role: DemoRole) {
   if (module === "invoices") return false;
   if (module === "todo") return true;
-  if (module === "tasks") return role === "admin" || role === "employee" || role === "client";
+  if (module === "tasks") return role === "admin" || role === "employee" || role === "salesperson" || role === "client";
   if (module === "leads" || module === "opportunities") return role === "admin" || role === "salesperson";
   return role === "admin";
 }
@@ -92,6 +92,8 @@ export function WorkspaceRecordsPage({ module }: { module: WorkspaceModule }) {
   const [records, setRecords] = useState<WorkspaceRecord[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState("");
   const [selectedTaskId, setSelectedTaskId] = useState("");
+  const [selectedTodoId, setSelectedTodoId] = useState("");
+  const [selectedRecordId, setSelectedRecordId] = useState("");
   const [session, setSession] = useState<PreviewSession>({ role: "admin", email: "", name: "" });
   const [sessionReady, setSessionReady] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -106,10 +108,15 @@ export function WorkspaceRecordsPage({ module }: { module: WorkspaceModule }) {
         const result = await response.json() as { records?: WorkspaceRecord[]; error?: string };
         if (!response.ok) throw new Error(result.error ?? "Could not load workspace records.");
         if (!cancelled) {
-          const nextRecords = result.records ?? [];
+          const databaseRecords = result.records ?? [];
+          const localTodos = module === "todo" ? loadWorkspaceRecords("todo").filter((item) => item.ownerEmail?.toLowerCase() === active.email.toLowerCase()) : [];
+          const localIds = new Set(localTodos.map((item) => item.id));
+          const nextRecords = module === "todo" ? [...localTodos, ...databaseRecords.filter((item) => !localIds.has(item.id))] : databaseRecords;
           setRecords(nextRecords);
           if (module === "projects") setSelectedProjectId(nextRecords[0]?.id ?? "");
           if (module === "tasks") setSelectedTaskId(nextRecords[0]?.id ?? "");
+          if (module === "todo") setSelectedTodoId(nextRecords[0]?.id ?? "");
+          if (module === "leads" || module === "opportunities" || module === "invoices") setSelectedRecordId(nextRecords[0]?.id ?? "");
         }
       })
       .catch((error: unknown) => { if (!cancelled) setLoadError(error instanceof Error ? error.message : "Could not load workspace records."); })
@@ -120,38 +127,55 @@ export function WorkspaceRecordsPage({ module }: { module: WorkspaceModule }) {
   const allowCreate = sessionReady && canCreate(module, session.role);
   const selectedProject = module === "projects" ? records.find((item) => item.id === selectedProjectId) ?? records[0] : undefined;
   const selectedTask = module === "tasks" ? records.find((item) => item.id === selectedTaskId) ?? records[0] : undefined;
+  const selectedTodo = module === "todo" ? records.find((item) => item.id === selectedTodoId) ?? records[0] : undefined;
+  const selectedRecord = module === "leads" || module === "opportunities" || module === "invoices" ? records.find((item) => item.id === selectedRecordId) ?? records[0] : undefined;
   function canUpdateStatus(item: WorkspaceRecord) {
     if (session.role === "admin") return true;
     if (module === "todo") return item.ownerEmail === session.email;
-    if (module === "tasks" && session.role === "employee") return (item.data.assigneeEmail ?? "").split(/[;,]/).some((email) => email.trim().toLowerCase() === session.email.toLowerCase());
-    if (module === "tasks" && session.role === "client") return (item.data.assigneeEmail ?? "").split(/[;,]/).some((email) => email.trim().toLowerCase() === session.email.toLowerCase()) || item.data.clientEmail?.toLowerCase() === session.email.toLowerCase();
-    if ((module === "leads" || module === "opportunities") && session.role === "salesperson") return item.data.owner?.toLowerCase() === session.name.toLowerCase() || item.data.owner?.toLowerCase() === session.email;
+    if (module === "tasks" && (session.role === "employee" || session.role === "salesperson")) return (item.data.assigneeEmail ?? "").split(/[;,]/).some((email) => email.trim().toLowerCase() === session.email.toLowerCase());
+    if (module === "tasks" && session.role === "client") return item.data.createdByEmail?.toLowerCase() === session.email.toLowerCase();
+    if ((module === "leads" || module === "opportunities") && session.role === "salesperson") return item.ownerEmail?.toLowerCase() === session.email.toLowerCase() || item.data.owner?.toLowerCase() === session.name.toLowerCase() || item.data.owner?.toLowerCase() === session.email.toLowerCase();
     return false;
   }
+  function canEditTask(item: WorkspaceRecord) {
+    if (session.role === "admin") return true;
+    if (session.role === "employee" || session.role === "salesperson") return (item.data.assigneeEmail ?? "").split(/[;,]/).some((email) => email.trim().toLowerCase() === session.email.toLowerCase());
+    if (session.role === "client") return item.data.createdByEmail?.toLowerCase() === session.email.toLowerCase();
+    return false;
+  }
+  const taskHref = (item: WorkspaceRecord) => item.data.projectSlug && item.data.taskSlug ? `/projects/${encodeURIComponent(item.data.projectSlug)}/${encodeURIComponent(item.data.taskSlug)}` : `/tasks/${encodeURIComponent(item.id)}/edit`;
   const columns = useMemo<DataTableColumn<WorkspaceRecord>[]>(() => {
     const details = (item: WorkspaceRecord) => recordMetadata(module, item).map((entry) => entry.label + ": " + entry.value).join(" · ");
     return [
       { id: "title", header: module === "tasks" ? "Title" : module === "todo" ? "Todo" : module === "leads" || module === "opportunities" ? "Contact" : "Name", cell: (item) => <span className="inline-flex items-center gap-2">{module === "projects" && item.data.projectNumber && <span className="font-mono text-xs text-slate-400">#{item.data.projectNumber}</span>}<span className="font-semibold text-slate-900">{item.title}</span></span>, sortValue: (item) => item.title, searchValue: (item) => `${item.data.projectNumber ? `#${item.data.projectNumber} ` : ""}${item.title}`, className: "min-w-48" },
-      ...(module === "projects" || module === "tasks" ? [] : [{ id: "details", header: "Details", cell: (item: WorkspaceRecord) => <span className="block min-w-72 max-w-2xl truncate" title={details(item)}>{details(item) || "—"}</span>, sortValue: details, searchValue: details }]),
+      ...(module === "projects" || module === "tasks" || module === "todo" || module === "leads" || module === "opportunities" || module === "invoices" ? [] : [{ id: "details", header: "Details", cell: (item: WorkspaceRecord) => <span className="block min-w-72 max-w-2xl truncate" title={details(item)}>{details(item) || "—"}</span>, sortValue: details, searchValue: details }]),
       {
         id: "status",
         header: "Status",
         cell: (item) => module === "tasks"
           ? <TaskStatusIndicator value={item.status} />
-          : module !== "projects" && canUpdateStatus(item)
+          : module === "todo"
+          ? <span className={`inline-flex whitespace-nowrap rounded px-2 py-1 text-[10px] font-semibold ${item.status.toLowerCase() === "done" ? "bg-emerald-50 text-emerald-700" : "bg-blue-50 text-primary"}`}>{item.status}</span>
+          : module !== "projects" && module !== "leads" && module !== "opportunities" && module !== "invoices" && canUpdateStatus(item)
           ? <select aria-label={"Update status for " + item.title} value={item.status} onChange={(event) => void changeStatus(item, event.target.value)} onClick={(event) => event.stopPropagation()} className="relative z-20 h-8 min-w-28 rounded-md border border-slate-200 bg-white px-2 text-[11px] font-semibold text-primary outline-none focus:border-primary">{config.statuses.map((status) => <option key={status}>{status}</option>)}</select>
-          : <span className="inline-flex whitespace-nowrap rounded bg-blue-50 px-2 py-1 text-[10px] font-semibold text-primary">{item.status}</span>,
+          : <span className={`inline-flex whitespace-nowrap rounded px-2 py-1 text-[10px] font-semibold ${item.status.toLowerCase().includes("closed") || item.status.toLowerCase() === "paid" ? "bg-emerald-50 text-emerald-700" : "bg-blue-50 text-primary"}`}>{item.status}</span>,
         sortValue: (item) => item.status,
         searchValue: (item) => item.status,
       },
-      ...(module === "tasks" ? [
-        { id: "assignedTo", header: "Assigned to", cell: (item: WorkspaceRecord) => <TaskAssigneeInitials names={item.data.assigneeName} />, sortValue: (item: WorkspaceRecord) => item.data.assigneeName, searchValue: (item: WorkspaceRecord) => item.data.assigneeName },
-        { id: "priority", header: "Priority", cell: (item: WorkspaceRecord) => <TaskPriorityIndicator value={item.data.priority} />, sortValue: (item: WorkspaceRecord) => item.data.priority, searchValue: (item: WorkspaceRecord) => item.data.priority },
-      ] : []),
-      { id: "createdAt", header: module === "tasks" ? "Created at" : "Created", cell: (item) => <span className="whitespace-nowrap text-slate-500">{new Date(item.createdAt).toLocaleDateString()}</span>, sortValue: (item) => item.createdAt },
+      ...(module !== "tasks" ? [{ id: "createdAt", header: "Created", cell: (item: WorkspaceRecord) => <span className="whitespace-nowrap text-slate-500">{new Date(item.createdAt).toLocaleDateString()}</span>, sortValue: (item: WorkspaceRecord) => item.createdAt }] : []),
+      ...(module === "tasks" ? [{ id: "edit", header: "Actions", cell: (item: WorkspaceRecord) => canEditTask(item) ? <Link href={taskHref(item)} aria-label={`Edit task: ${item.title}`} title="Edit task" onClick={(event) => event.stopPropagation()} className="relative z-20 inline-flex size-8 items-center justify-center rounded-md border border-slate-200 text-slate-500 transition hover:border-blue-200 hover:bg-blue-50 hover:text-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"><Pencil size={14} /></Link> : <span aria-hidden="true" className="inline-block size-8" />, className: "w-24 text-right" }] : []),
+      ...(module === "leads" ? [{ id: "edit", header: "Actions", cell: (item: WorkspaceRecord) => canUpdateStatus(item) ? <Link href={`/leads/${encodeURIComponent(item.id)}/edit`} aria-label={`Edit lead: ${item.title}`} title="Edit lead" onClick={(event) => event.stopPropagation()} className="relative z-20 inline-flex size-8 items-center justify-center rounded-md border border-slate-200 text-slate-500 transition hover:border-blue-200 hover:bg-blue-50 hover:text-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"><Pencil size={14} /></Link> : <span aria-hidden="true" className="inline-block size-8" />, className: "w-24 text-right" }] : []),
+      ...(module === "todo" ? [{ id: "edit", header: "Actions", cell: (item: WorkspaceRecord) => <Link href={`/todo/${encodeURIComponent(item.id)}/edit`} aria-label={`Edit todo: ${item.title}`} title="Edit todo" onClick={(event) => event.stopPropagation()} className="relative z-20 inline-flex size-8 items-center justify-center rounded-md border border-slate-200 text-slate-500 transition hover:border-blue-200 hover:bg-blue-50 hover:text-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"><Pencil size={14} /></Link>, className: "w-24 text-right" }] : []),
     ];
   }, [module, config.statuses, session]);
   async function changeStatus(item: WorkspaceRecord, status: string) {
+    if (module === "todo" && item.id.startsWith("todo-")) {
+      const updated = { ...item, status, data: { ...item.data, [config.statusField]: status } };
+      const localTodos = loadWorkspaceRecords("todo").map((record) => record.id === item.id ? updated : record);
+      saveWorkspaceRecords("todo", localTodos);
+      setRecords((current) => current.map((record) => record.id === item.id ? updated : record));
+      return;
+    }
     const response = await fetch(`/api/workspace-records/${module}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: item.id, status }) });
     const result = await response.json() as { error?: string };
     if (!response.ok) { setLoadError(result.error ?? "Could not update this record."); return; }
@@ -160,29 +184,29 @@ export function WorkspaceRecordsPage({ module }: { module: WorkspaceModule }) {
     setRecords((current) => current.map((record) => record.id === item.id ? updated : record));
     setLoadError("");
   }
+  const isWorkspaceRecordPage = module === "leads" || module === "opportunities" || module === "invoices";
   const dataTable = <DataTable
       rows={records}
       columns={columns}
       getRowId={(item) => item.id}
-      getRowHref={module === "tasks" ? (item) => item.data.projectSlug && item.data.taskSlug ? `/projects/${encodeURIComponent(item.data.projectSlug)}/${encodeURIComponent(item.data.taskSlug)}` : `/tasks/${encodeURIComponent(item.id)}/edit` : undefined}
-      selectedRowId={module === "projects" ? selectedProject?.id : module === "tasks" ? selectedTask?.id : undefined}
-      onRowSelect={module === "projects" ? (item) => setSelectedProjectId(item.id) : module === "tasks" ? (item) => setSelectedTaskId(item.id) : undefined}
+      selectedRowId={module === "projects" ? selectedProject?.id : module === "tasks" ? selectedTask?.id : module === "todo" ? selectedTodo?.id : isWorkspaceRecordPage ? selectedRecord?.id : undefined}
+      onRowSelect={module === "projects" ? (item) => setSelectedProjectId(item.id) : module === "tasks" ? (item) => setSelectedTaskId(item.id) : module === "todo" ? (item) => setSelectedTodoId(item.id) : isWorkspaceRecordPage ? (item) => setSelectedRecordId(item.id) : undefined}
       getSearchText={(item) => item.title + " " + item.status + " " + Object.values(item.data).join(" ")}
       searchPlaceholder={"Search " + config.title.toLowerCase()}
       loading={!sessionReady}
       title={module === "todo" ? "My list" : config.title + " directory"}
-      description={records.length + (records.length === 1 ? " record" : " records") + " from the database"}
+      description={records.length + (records.length === 1 ? " record" : " records") + (module === "todo" ? " in your personal list" : " from the database")}
       emptyTitle={"No " + config.title.toLowerCase() + " yet"}
-      emptyDescription={config.description + " The connected table currently has no records."}
+      emptyDescription={config.description + (module === "todo" ? " Your personal list is empty." : " The connected table currently has no records.")}
       emptyAction={allowCreate && module !== "tasks" ? <Link href={formHref} className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3.5 text-xs font-bold text-white">{config.createLabel}</Link> : undefined}
-      variant={module === "projects" || module === "tasks" ? "plain" : "card"}
+      variant={module === "projects" || module === "tasks" || module === "todo" || module === "leads" || module === "opportunities" || module === "invoices" ? "plain" : "card"}
     />;
-  const recordsNote = <p className="rounded-md border border-slate-200 bg-white px-4 py-3 text-[11px] leading-5 text-slate-500">Records are read from the connected database. Access is filtered by the signed-in user’s role.</p>;
+  const recordsNote = <p className="rounded-md border border-slate-200 bg-white px-4 py-3 text-[11px] leading-5 text-slate-500">{module === "todo" ? "Todo items are private to your account. Browser preview items remain saved on this device." : "Records are read from the connected database. Access is filtered by the signed-in user’s role."}</p>;
 
-  return <div className={`${module === "projects" || module === "tasks" ? "workspace-directory-layout " : ""}space-y-5`}>
-    {module === "projects" ? <WorkspacePageLayout icon={<Icon size={18} />} title={config.title} description={config.description} headerAction={allowCreate && <Link href={formHref} className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white transition hover:bg-primary-hover"><Plus size={15}/>{config.createLabel}</Link>} leftPanel={dataTable} rightPanel={<ProjectDirectoryPreview project={selectedProject} />} rightPanelLabel="Selected project details" /> : module === "tasks" ? <WorkspacePageLayout icon={<Icon size={18} />} title={config.title} description={config.description} leftPanel={dataTable} rightPanel={<TaskDirectoryPreview task={selectedTask} />} rightPanelLabel="Selected task details" /> : <section className="rounded-md border border-border bg-white p-5 shadow-sm sm:p-6"><div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-start gap-3"><span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-blue-50 text-primary"><Icon size={20}/></span><div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-primary">{config.eyebrow}</p><h2 className="mt-1 font-heading text-2xl font-extrabold text-slate-950">{config.title}</h2><p className="mt-1 max-w-2xl text-sm leading-5 text-slate-500">{config.description}</p></div></div>{allowCreate && <Link href={formHref} className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white transition hover:bg-primary-hover"><Plus size={15}/>{config.createLabel}</Link>}</div></section>}
+  return <div className={`${module === "projects" || module === "tasks" || module === "todo" || isWorkspaceRecordPage ? "workspace-directory-layout " : ""}space-y-5`}>
+    {module === "projects" ? <WorkspacePageLayout icon={<Icon size={18} />} title={config.title} description={config.description} headerAction={allowCreate && <Link href={formHref} className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white transition hover:bg-primary-hover"><Plus size={15}/>{config.createLabel}</Link>} leftPanel={dataTable} rightPanel={<ProjectDirectoryPreview project={selectedProject} />} rightPanelLabel="Selected project details" /> : module === "tasks" ? <WorkspacePageLayout icon={<Icon size={18} />} title={config.title} description={config.description} leftPanel={dataTable} rightPanel={<TaskDirectoryPreview task={selectedTask} canEdit={Boolean(selectedTask && canEditTask(selectedTask))} editHref={selectedTask ? taskHref(selectedTask) : undefined} />} rightPanelLabel="Selected task details" rightPanelClassName="flex flex-col" /> : module === "todo" ? <WorkspacePageLayout icon={<Icon size={18} />} title={config.title} description={config.description} headerAction={allowCreate && <Link href={formHref} className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white transition hover:bg-primary-hover"><Plus size={15}/>{config.createLabel}</Link>} leftPanel={dataTable} rightPanel={<TodoDirectoryPreview todo={selectedTodo} canChangeStatus={Boolean(selectedTodo && canUpdateStatus(selectedTodo))} onStatusChange={(status) => selectedTodo ? changeStatus(selectedTodo, status) : undefined} />} rightPanelLabel="Selected todo details" rightPanelClassName="flex flex-col" /> : isWorkspaceRecordPage ? <WorkspacePageLayout icon={<Icon size={18} />} title={config.title} description={config.description} headerAction={allowCreate && <Link href={formHref} className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white transition hover:bg-primary-hover"><Plus size={15}/>{config.createLabel}</Link>} leftPanel={dataTable} rightPanel={<WorkspaceRecordPreview record={selectedRecord} kind={module === "leads" ? "Lead" : module === "opportunities" ? "Opportunity" : "Invoice"} details={selectedRecord ? [...recordMetadata(module, selectedRecord), { label: "Created", value: new Date(selectedRecord.createdAt).toLocaleString() }] : []} canChangeStatus={Boolean(selectedRecord && canUpdateStatus(selectedRecord))} statusOptions={config.statuses} onStatusChange={(status) => selectedRecord ? changeStatus(selectedRecord, status) : undefined} />} rightPanelLabel={`Selected ${config.title.toLowerCase()} details`} /> : <section className="rounded-md border border-border bg-white p-5 shadow-sm sm:p-6"><div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-start gap-3"><span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-blue-50 text-primary"><Icon size={20}/></span><div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-primary">{config.eyebrow}</p><h2 className="mt-1 font-heading text-2xl font-extrabold text-slate-950">{config.title}</h2><p className="mt-1 max-w-2xl text-sm leading-5 text-slate-500">{config.description}</p></div></div>{allowCreate && <Link href={formHref} className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white transition hover:bg-primary-hover"><Plus size={15}/>{config.createLabel}</Link>}</div></section>}
     {loadError && <p role="alert" className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-xs leading-5 text-rose-800">{loadError}</p>}
-    {module === "projects" || module === "tasks" ? recordsNote : <>{dataTable}{recordsNote}</>}
+    {module === "projects" || module === "tasks" || module === "todo" || isWorkspaceRecordPage ? recordsNote : <>{dataTable}{recordsNote}</>}
   </div>;
 }
 

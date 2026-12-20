@@ -1,3 +1,3 @@
-import { DashboardModulePage } from "@/components/dashboard/dashboard-module-page";
+import { ClientDirectoryPage } from "@/components/clients/client-directory-page";
 export const metadata = { title: "Clients" };
-export default function ClientsPage() { return <DashboardModulePage title="Clients" />; }
+export default function ClientsPage() { return <ClientDirectoryPage />; }
