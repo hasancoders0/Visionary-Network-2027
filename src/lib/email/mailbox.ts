@@ -38,10 +38,8 @@ export async function connectMailbox() {
 }
 
 export async function resolveFolderPath(client: ImapFlow, folder: EmailFolder) {
+  if (folder === "inbox" || folder === "starred") return "INBOX";
   const mailboxes = await client.list();
-  if (folder === "inbox" || folder === "starred") {
-    return mailboxes.find((mailbox) => mailbox.specialUse?.toLowerCase() === "\\inbox")?.path ?? "INBOX";
-  }
   const specialUse = folder === "sent" ? "\\sent" : "\\drafts";
   const found = mailboxes.find((mailbox) => mailbox.specialUse?.toLowerCase() === specialUse);
   if (found) return found.path;

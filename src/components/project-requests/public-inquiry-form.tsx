@@ -50,7 +50,7 @@ export function PublicInquiryForm({ initialKind = "other", initialItem = "", ini
     <div className="rounded-md border border-border bg-white p-8 text-center shadow-xl shadow-blue-950/5 sm:p-12">
       <span className="mx-auto flex size-14 items-center justify-center rounded-md bg-emerald-50 text-emerald-600"><Check size={25} /></span>
       <h2 className="mt-5 font-heading text-2xl font-extrabold text-slate-900">Your request is saved.</h2>
-      <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-foreground-muted">Your enquiry is available in Project Requests in this browser preview. The team can review your brief and follow up using your preferred contact method.</p>
+      <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-foreground-muted">Your inquiry is available in Inquiries in this browser preview. The team can review your brief and follow up using your preferred contact method.</p>
       <button type="button" onClick={() => setSubmitted(false)} className="mt-6 text-sm font-bold text-primary hover:text-primary-hover">Submit another enquiry</button>
     </div>
   );

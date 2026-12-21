@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { DashboardModulePage } from "@/components/dashboard/dashboard-module-page";
 
 const modules: Record<string, { title: string; description: string }> = {
-  "project-requests": { title: "Project Requests", description: "Review incoming project briefs, requirements, budgets, and attachments before qualifying them as a lead or project." },
+  inquiries: { title: "Inquiries", description: "Review incoming project briefs, requirements, budgets, and attachments before qualifying them as a lead or project." },
   "apps/calendar": { title: "Calendar", description: "Coordinate project deadlines, client meetings, and sales follow-ups in one shared calendar." },
   "apps/chat": { title: "Chat", description: "Keep project conversations, direct messages, and shared files connected to the right workspace." },
   "apps/email": { title: "Email Hub", description: "Organize client email activity and proposal communication alongside your workspace." },

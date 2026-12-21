@@ -27,12 +27,14 @@ export async function GET(request: Request) {
 
   try {
     const path = await resolveFolderPath(client, folderValue);
-    const lock = await client.getMailboxLock(path, { readOnly: true, acquireTimeout: 8_000 });
+    const lock = await client.getMailboxLock(path, { readOnly: !uidValue, acquireTimeout: 8_000 });
     try {
       if (uidValue) {
         if (!/^\d+$/.test(uidValue)) return NextResponse.json({ error: "Invalid message identifier." }, { status: 400 });
         const message = await client.fetchOne(uidValue, { uid: true, envelope: true, flags: true, internalDate: true, source: true }, { uid: true });
         if (!message || !message.source) return NextResponse.json({ error: "This email could not be found in the selected folder." }, { status: 404 });
+        const unread = !message.flags?.has("\\Seen");
+        if (unread) await client.messageFlagsAdd(uidValue, ["\\Seen"], { uid: true });
         const parsed = await parseEmailSource(message.source);
         const body = parsed.text?.trim() || (parsed.html ? plainTextFromHtml(parsed.html) : "This email has no readable text body.");
         return NextResponse.json({ message: {
@@ -43,7 +45,7 @@ export async function GET(request: Request) {
           to: addressText(message.envelope?.to),
           date: (message.internalDate ?? message.envelope?.date ?? parsed.date ?? new Date()).toString(),
           body,
-          unread: !message.flags?.has("\\Seen"),
+          unread: false,
           messageId: message.envelope?.messageId ?? null,
           attachments: (parsed.attachments ?? []).map((attachment, index) => ({ index, filename: attachment.filename || `attachment-${index + 1}`, contentType: attachment.mimeType || "application/octet-stream", size: attachment.content ? (typeof attachment.content === "string" ? Buffer.byteLength(attachment.content) : attachment.content.byteLength) : 0 })),
         } }, { headers: { "Cache-Control": "no-store" } });
@@ -51,12 +53,33 @@ export async function GET(request: Request) {
 
       const cursorValue = url.searchParams.get("before");
       const cursor = cursorValue && /^\d+$/.test(cursorValue) ? Number(cursorValue) : Number.POSITIVE_INFINITY;
-      const searchResult = await client.search(folderValue === "starred" ? { flagged: true } : { all: true }, { uid: true });
-      const matchingUids = (Array.isArray(searchResult) ? searchResult : []).filter((uid) => uid < cursor);
-      const pageUids = matchingUids.slice(-51);
-      const hasMore = pageUids.length > 50;
-      const selectedUids = pageUids.slice(-50).reverse();
-      const messages = selectedUids.length ? await client.fetchAll(selectedUids, { uid: true, envelope: true, flags: true, internalDate: true }, { uid: true }) : [];
+      const messageFields = { uid: true, envelope: true, flags: true, internalDate: true } as const;
+      let messages: Awaited<ReturnType<typeof client.fetchAll>> = [];
+      let hasMore = false;
+      if (folderValue === "starred") {
+        const searchResult = await client.search({ flagged: true }, { uid: true });
+        const matchingUids = (Array.isArray(searchResult) ? searchResult : []).filter((uid) => uid < cursor);
+        const pageUids = matchingUids.slice(-51);
+        hasMore = pageUids.length > 50;
+        const selectedUids = pageUids.slice(-50).reverse();
+        messages = selectedUids.length ? await client.fetchAll(selectedUids, messageFields, { uid: true }) : [];
+      } else {
+        const windowSize = 1000;
+        const uidNext = client.mailbox && client.mailbox.uidNext ? client.mailbox.uidNext : 1;
+        let upperUid = Number.isFinite(cursor) ? cursor - 1 : uidNext - 1;
+        let lowerUid = Math.max(1, upperUid - windowSize + 1);
+        const batches = new Map<number, (typeof messages)[number]>();
+        for (let batch = 0; batch < 8 && upperUid >= 1; batch++) {
+          const found = await client.fetchAll(`${lowerUid}:${upperUid}`, messageFields, { uid: true });
+          for (const message of found) if (message.uid < cursor) batches.set(message.uid, message);
+          if (batches.size >= 50 || lowerUid === 1) break;
+          upperUid = lowerUid - 1;
+          lowerUid = Math.max(1, upperUid - windowSize + 1);
+        }
+        const page = [...batches.values()].sort((a, b) => b.uid - a.uid);
+        hasMore = page.length > 50 || lowerUid > 1;
+        messages = page.slice(0, 50);
+      }
       const ordered = messages.sort((a, b) => b.uid - a.uid).map((message) => ({
         uid: message.uid,
         subject: message.envelope?.subject ?? "(No subject)",

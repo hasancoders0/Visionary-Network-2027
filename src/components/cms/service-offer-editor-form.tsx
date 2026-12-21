@@ -29,7 +29,7 @@ function toEditableSlug(value: string) {
   return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/-{2,}/g, "-").replace(/^-+/, "");
 }
 
-export function ServiceOfferEditorForm() {
+export function ServiceOfferEditorForm({ mode = "create", serviceId }: { mode?: "create" | "edit"; serviceId?: string }) {
   const [title, setTitle] = useState("");
   const [slug, setSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
@@ -53,6 +53,40 @@ export function ServiceOfferEditorForm() {
   const [previewOpen, setPreviewOpen] = useState(false);
   const previewCloseRef = useRef<HTMLButtonElement>(null);
   const previewReturnFocusRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!serviceId) return;
+    let cancelled = false;
+    fetch(`/api/cms/services/${encodeURIComponent(serviceId)}`, { cache: "no-store" })
+      .then(async (response) => {
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Could not load service.");
+        if (cancelled) return;
+        const record = result.service as Record<string, unknown>;
+        setTitle(String(record.title ?? ""));
+        setSlug(String(record.slug ?? ""));
+        setSlugEdited(true);
+        setSummary(String(record.summary ?? ""));
+        setDescription(String(record.descriptionHtml ?? ""));
+        setThumbnail(typeof record.thumbnailUrl === "string" ? record.thumbnailUrl : null);
+        setThumbnailName(typeof record.thumbnailUrl === "string" ? record.thumbnailUrl.split("/").pop() ?? "" : "");
+        setThumbnailAlt(String(record.thumbnailAlt ?? ""));
+        setRequirements(typeof record.requirements === "string" ? record.requirements : record.requirements ? JSON.stringify(record.requirements, null, 2) : "");
+        setMetaTitle(String(record.metaTitle ?? ""));
+        setMetaTitleEdited(Boolean(record.metaTitle));
+        setMetaDescription(String(record.metaDescription ?? ""));
+        setPrimaryKeyword(String(record.primaryKeyword ?? ""));
+        setTags(Array.isArray(record.tags) ? record.tags.filter((item): item is string => typeof item === "string") : []);
+        if (Array.isArray(record.gallery)) setGallery(record.gallery.filter((item): item is GalleryAsset => Boolean(item && typeof item === "object" && typeof (item as GalleryAsset).url === "string" && typeof (item as GalleryAsset).name === "string" && typeof (item as GalleryAsset).alt === "string")));
+        if (record.packages && typeof record.packages === "object") setPackages({ ...defaultPackages, ...(record.packages as Partial<typeof defaultPackages>) });
+        if (Array.isArray(record.faqs)) {
+          const loadedFaqs = record.faqs.filter((item): item is { question: string; answer: string } => Boolean(item && typeof item === "object" && typeof (item as { question?: unknown }).question === "string" && typeof (item as { answer?: unknown }).answer === "string")).map((item, index) => ({ id: index + 1, ...item }));
+          if (loadedFaqs.length) { setFaqs(loadedFaqs); setNextFaqId(loadedFaqs.length + 1); }
+        }
+      })
+      .catch((reason: unknown) => { if (!cancelled) console.error("Could not load service for editing:", reason); });
+    return () => { cancelled = true; };
+  }, [serviceId]);
 
   useEffect(() => {
     if (!slugEdited) setSlug(toSlug(title));
@@ -110,7 +144,7 @@ export function ServiceOfferEditorForm() {
         <div>
           <Link href="/cms/services" className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 transition hover:text-primary"><ArrowLeft size={14} />Back to services</Link>
           <p className="mt-5 text-[10px] font-bold uppercase tracking-[.18em] text-primary">Services CMS</p>
-          <h2 className="mt-2 font-heading text-3xl font-extrabold tracking-tight text-slate-950">Create a service</h2>
+          <h2 className="mt-2 font-heading text-3xl font-extrabold tracking-tight text-slate-950">{mode === "edit" ? "Edit service" : "Create a service"}</h2>
           <p className="mt-2 text-sm leading-6 text-slate-500">Shape your offer, set clear package options, and prepare the public service page.</p>
         </div>
         <span className="inline-flex w-fit items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800"><Clock3 size={14} />Preview mode · not saved</span>

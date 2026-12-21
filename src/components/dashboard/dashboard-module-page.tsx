@@ -2,6 +2,8 @@ import Link from "next/link";
 import { ArrowUpRight, FolderKanban, ShieldCheck } from "lucide-react";
 import { brand } from "@/config/brand";
 import { WorkspacePageLayout } from "@/components/layouts/workspace-page-layout";
+import { CategoryDirectoryTable, CategoryTypeTabs } from "@/components/cms/category-directory-controls";
+import { CmsServicesDirectory } from "@/components/cms/cms-services-directory";
 
 const copy: Record<string, { description: string; highlights: string[] }> = {
   Projects: { description: "Follow project status, milestones, assigned work, and the latest updates shared with your role.", highlights: ["Project status and milestones", "Assigned team and responsibilities", "Recent notes and shared files"] },
@@ -52,19 +54,20 @@ export function DashboardModulePage({ title, description }: { title: string; des
       />
     </div>;
   }
+  if (title === "Services CMS") return <CmsServicesDirectory />;
   if (cmsDirectoryTitles.has(title)) {
     return <div className="workspace-directory-layout space-y-5">
       <WorkspacePageLayout
         icon={<FolderKanban size={18}/>}
         title={title}
         description={description ?? details.description}
-        headerAction={createAction && <Link href={createAction.href} className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white transition hover:bg-primary-hover">{createAction.label}<ArrowUpRight size={14}/></Link>}
-        leftPanel={<div className="min-h-[520px]">
-          <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between"><div><h3 className="text-sm font-bold text-slate-900">{title === "Categories" ? "Category directory" : `${title.replace(" CMS", "")} directory`}</h3><p className="mt-1 text-xs text-slate-500">Manage and organize your public website content.</p></div><span className="w-fit rounded-md bg-slate-100 px-3 py-2 text-[11px] font-semibold text-slate-500">Coming soon</span></div>
+        headerAction={title !== "Categories" && createAction && <Link href={createAction.href} className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white transition hover:bg-primary-hover">{createAction.label}<ArrowUpRight size={14}/></Link>}
+        leftPanel={title === "Categories" ? <div className="min-h-[520px]"><CategoryDirectoryTable /></div> : <div className="min-h-[520px]">
+          <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between"><div><h3 className="text-sm font-bold text-slate-900">{`${title.replace(" CMS", "")} directory`}</h3><p className="mt-1 text-xs text-slate-500">Manage and organize your public website content.</p></div><span className="w-fit rounded-md bg-slate-100 px-3 py-2 text-[11px] font-semibold text-slate-500">Coming soon</span></div>
           <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{details.highlights.map((highlight, index) => <div key={highlight} className="rounded-md border border-slate-100 bg-slate-50/80 p-4"><span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">0{index + 1}</span><p className="mt-2 text-sm font-semibold leading-5 text-slate-700">{highlight}</p></div>)}</div>
           <div className="mt-5 rounded-md border border-dashed border-blue-200 bg-blue-50/40 p-4"><p className="text-sm font-bold text-slate-800">Content records</p><p className="mt-1 text-xs leading-5 text-slate-500">Database-backed records and editing controls will appear here when this section is connected.</p></div>
         </div>}
-        rightPanel={<div className="flex min-h-[300px] flex-col justify-between gap-6"><div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-primary">Content status</p><h3 className="mt-1 font-heading text-base font-bold text-slate-900">{title === "Categories" ? "Shared categories" : "Public content"}</h3><p className="mt-2 text-xs leading-5 text-slate-500">{title === "Categories" ? "Categories will be shared across their assigned content types." : "This section manages content prepared for the public website."}</p></div><div className="rounded-md bg-slate-50 p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Status</p><p className="mt-1 text-sm font-bold text-slate-900">Preparing records</p></div></div>}
+        rightPanel={title === "Categories" ? <div className="min-h-[520px]"><h2 className="text-sm font-bold text-slate-900">Categories type</h2><div className="mt-4"><CategoryTypeTabs /></div></div> : <div className="flex min-h-[300px] flex-col justify-between gap-6"><div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-primary">Content status</p><h3 className="mt-1 font-heading text-base font-bold text-slate-900">Public content</h3><p className="mt-2 text-xs leading-5 text-slate-500">This section manages content prepared for the public website.</p></div><div className="rounded-md bg-slate-50 p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Status</p><p className="mt-1 text-sm font-bold text-slate-900">Preparing records</p></div></div>}
         rightPanelLabel={`${title} details`}
       />
     </div>;

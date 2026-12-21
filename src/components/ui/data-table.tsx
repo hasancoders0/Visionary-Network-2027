@@ -28,6 +28,7 @@ type DataTableProps<T> = {
   description?: string;
   toolbarLeadingAction?: ReactNode;
   toolbarAction?: ReactNode;
+  inlineRow?: ReactNode;
   emptyTitle?: string;
   emptyDescription?: string;
   emptyAction?: ReactNode;
@@ -49,6 +50,7 @@ export function DataTable<T>({
   description,
   toolbarLeadingAction,
   toolbarAction,
+  inlineRow,
   emptyTitle = "No records yet",
   emptyDescription = "Records will appear here when they are available.",
   emptyAction,
@@ -124,7 +126,7 @@ export function DataTable<T>({
           <div className="h-12 animate-pulse rounded bg-slate-50" />
           <div className="h-12 animate-pulse rounded bg-slate-50" />
         </div>
-      ) : pageRows.length ? (
+      ) : pageRows.length || inlineRow ? (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] border-collapse text-left">
             <thead className="bg-slate-50/80">
@@ -145,6 +147,7 @@ export function DataTable<T>({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
+              {inlineRow}
               {pageRows.map((row) => {
                 const rowHref = getRowHref?.(row);
                 return (

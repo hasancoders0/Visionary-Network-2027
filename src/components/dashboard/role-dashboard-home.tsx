@@ -15,13 +15,13 @@ const roleContent: Record<DemoRole, RoleContent> = {
     title: "A clear view of the whole operation.",
     description: "Review incoming requests, monitor delivery, and keep your team aligned from one workspace.",
     metrics: [
-      { label: "Project requests", hint: "Awaiting your review", icon: FileText, tone: "blue" },
+      { label: "Inquiries", hint: "Awaiting your review", icon: FileText, tone: "blue" },
       { label: "Active projects", hint: "Across the agency", icon: BriefcaseBusiness, tone: "green" },
       { label: "Open opportunities", hint: "In the sales pipeline", icon: TrendingUp, tone: "amber" },
       { label: "Team hours", hint: "Tracked this month", icon: CalendarClock, tone: "rose" },
     ],
     actions: [
-      { href: "/project-requests", label: "Review project requests", description: "Qualify new briefs and move work forward", icon: FileText },
+      { href: "/inquiries", label: "Review inquiries", description: "Qualify new inquiries and move work forward", icon: FileText },
       { href: "/projects", label: "Manage projects", description: "Check milestones, owners, and delivery", icon: BriefcaseBusiness },
       { href: "/team-management", label: "Team and attendance", description: "Review team activity and working hours", icon: Users },
     ],
@@ -108,7 +108,7 @@ export function RoleDashboardHome() {
       <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.17em] text-blue-100"><Sparkles size={13} className="text-emerald-300" />{content.eyebrow}</p>
       <div className="mt-6 flex flex-col justify-between gap-7 md:flex-row md:items-end">
         <div className="max-w-2xl"><p className="text-sm font-medium text-blue-100/80">Welcome back, {user.name}</p><h2 className="mt-2 font-heading text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">{content.title}</h2><p className="mt-3 max-w-xl text-sm leading-6 text-blue-100/80">{content.description}</p></div>
-        <Link href={user.role === "admin" ? "/project-requests" : user.role === "employee" ? "/tasks" : user.role === "salesperson" ? "/leads" : "/projects"} className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-md bg-white px-5 text-sm font-bold text-slate-950 shadow-lg transition hover:bg-blue-50">{user.role === "admin" ? "Review requests" : user.role === "employee" ? "Open my tasks" : user.role === "salesperson" ? "Open my leads" : "View my projects"}<ArrowUpRight size={16} /></Link>
+        <Link href={user.role === "admin" ? "/inquiries" : user.role === "employee" ? "/tasks" : user.role === "salesperson" ? "/leads" : "/projects"} className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-md bg-white px-5 text-sm font-bold text-slate-950 shadow-lg transition hover:bg-blue-50">{user.role === "admin" ? "Review inquiries" : user.role === "employee" ? "Open my tasks" : user.role === "salesperson" ? "Open my leads" : "View my projects"}<ArrowUpRight size={16} /></Link>
       </div>
     </section>
 

@@ -47,7 +47,7 @@ const siteManagement: NavGroup = {
 
 const roleNavigation: Record<DemoRole, NavGroup[]> = {
   admin: [
-    { label: "Workspace", items: [overview, { href: "/project-requests", label: "Project requests", icon: FileText }, { href: "/projects", label: "Projects", icon: FolderKanban }, { href: "/tasks", label: "Tasks", icon: CheckSquare }, { href: "/todo", label: "Personal todo", icon: ListTodo }] },
+    { label: "Workspace", items: [overview, { href: "/inquiries", label: "Inquiries", icon: FileText }, { href: "/projects", label: "Projects", icon: FolderKanban }, { href: "/tasks", label: "Tasks", icon: CheckSquare }, { href: "/todo", label: "Personal todo", icon: ListTodo }] },
     apps(),
     { label: "Business", items: [{ href: "/leads", label: "Leads", icon: TrendingUp }, { href: "/opportunities", label: "Opportunities", icon: BriefcaseBusiness }, { href: "/clients", label: "Clients", icon: Users }, { href: "/invoices", label: "Invoices", icon: WalletCards }, { href: "/time-tracker", label: "Time & attendance", icon: Clock3 }, { href: "/team-management", label: "Team management", icon: Users }] },
     siteManagement,

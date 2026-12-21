@@ -1,7 +1,5 @@
-import { ProjectRequestReview } from "@/components/project-requests/project-request-review";
-
-export const metadata = { title: "Project requests" };
+import { redirect } from "next/navigation";
 
 export default function ProjectRequestsPage() {
-  return <ProjectRequestReview />;
+  redirect("/inquiries");
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { AlertCircle, FileText, Inbox, LoaderCircle, Mail, Paperclip, Plus, RefreshCw, Reply, Search, Send, Star, X } from "lucide-react";
 import { WorkspacePageLayout } from "@/components/layouts/workspace-page-layout";
 
@@ -91,6 +91,7 @@ export function EmailPage() {
   const [folder, setFolder] = useState<EmailFolder>("inbox");
   const [messages, setMessages] = useState<EmailListItem[]>([]);
   const [selectedUid, setSelectedUid] = useState<number | null>(null);
+  const [detailVersion, setDetailVersion] = useState(0);
   const [selectedMessage, setSelectedMessage] = useState<EmailMessage | null>(null);
   const [listLoading, setListLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -102,52 +103,83 @@ export function EmailPage() {
   const [replyReference, setReplyReference] = useState<{ folder: EmailFolder; uid: number } | undefined>();
   const [composerSeed, setComposerSeed] = useState({ to: "", subject: "", text: "" });
   const [sentNotice, setSentNotice] = useState("");
+  const listRequestRef = useRef(0);
 
   const loadMessages = useCallback(async (targetFolder: EmailFolder, before?: number, append = false) => {
+    const requestId = ++listRequestRef.current;
+    let hasCachedMessages = false;
     setListLoading(true);
     setError("");
+    if (!before && !append) {
+      try {
+        const cached = sessionStorage.getItem(`visionary-email-list:${targetFolder}`);
+        if (cached) {
+          const saved = JSON.parse(cached) as ListResult;
+          if (Array.isArray(saved.messages)) {
+            hasCachedMessages = true;
+            setMessages(saved.messages);
+            setHasMore(Boolean(saved.hasMore));
+            setNextCursor(saved.nextCursor ?? null);
+          } else setMessages([]);
+        } else setMessages([]);
+      } catch { setMessages([]); }
+    }
     try {
       const query = new URLSearchParams({ folder: targetFolder });
       if (before) query.set("before", String(before));
       const response = await fetch(`/api/email/messages?${query}`, { cache: "no-store" });
       if (!response.ok) throw new Error(await readError(response, "Could not load this mailbox folder."));
       const result = await response.json() as ListResult;
+      if (requestId !== listRequestRef.current) return;
       const batch = result.messages ?? [];
       setMessages((current) => append ? [...current, ...batch] : batch);
       setHasMore(Boolean(result.hasMore));
       setNextCursor(result.nextCursor ?? null);
+      if (!before && !append) {
+        try { sessionStorage.setItem(`visionary-email-list:${targetFolder}`, JSON.stringify({ messages: batch, hasMore: result.hasMore, nextCursor: result.nextCursor })); } catch { /* The mailbox still works when browser storage is unavailable. */ }
+      }
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not load this mailbox folder.");
-      if (!append) setMessages([]);
-      setHasMore(false);
-      setNextCursor(null);
+      if (requestId === listRequestRef.current) {
+        setError(reason instanceof Error ? reason.message : "Could not load this mailbox folder.");
+        if (!append && !hasCachedMessages) {
+          setHasMore(false);
+          setNextCursor(null);
+        }
+      }
     } finally {
-      setListLoading(false);
+      if (requestId === listRequestRef.current) setListLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    setSelectedUid(null);
-    setSelectedMessage(null);
-    setSearch("");
-    void loadMessages(folder);
+    const timer = window.setTimeout(() => { void loadMessages(folder); }, 0);
+    return () => window.clearTimeout(timer);
   }, [folder, loadMessages]);
 
   useEffect(() => {
-    if (selectedUid === null) { setSelectedMessage(null); return; }
+    if (selectedUid === null) return;
     let cancelled = false;
-    setDetailLoading(true);
-    setSelectedMessage(null);
     const query = new URLSearchParams({ folder, uid: String(selectedUid) });
     void fetch(`/api/email/messages?${query}`, { cache: "no-store" }).then(async (response) => {
       if (!response.ok) throw new Error(await readError(response, "Could not open this email."));
       const result = await response.json() as { message?: EmailMessage; error?: string };
       if (!result.message) throw new Error(result.error ?? "Could not open this email.");
-      if (!cancelled) setSelectedMessage(result.message);
+      if (!cancelled) {
+        setSelectedMessage(result.message);
+        setMessages((current) => current.map((message) => message.uid === result.message!.uid ? { ...message, unread: false } : message));
+        try {
+          const cacheKey = `visionary-email-list:${folder}`;
+          const cached = sessionStorage.getItem(cacheKey);
+          if (cached) {
+            const saved = JSON.parse(cached) as ListResult;
+            if (Array.isArray(saved.messages)) sessionStorage.setItem(cacheKey, JSON.stringify({ ...saved, messages: saved.messages.map((message) => message.uid === result.message!.uid ? { ...message, unread: false } : message) }));
+          }
+        } catch { /* Read state remains current in the open mailbox if storage is unavailable. */ }
+      }
     }).catch((reason: unknown) => { if (!cancelled) setError(reason instanceof Error ? reason.message : "Could not open this email."); })
       .finally(() => { if (!cancelled) setDetailLoading(false); });
     return () => { cancelled = true; };
-  }, [folder, selectedUid]);
+  }, [detailVersion, folder, selectedUid]);
 
   const visibleMessages = messages.filter((message) => `${message.subject} ${message.from} ${message.to}`.toLowerCase().includes(search.trim().toLowerCase()));
 
@@ -173,20 +205,20 @@ export function EmailPage() {
     if (folder === "sent") void loadMessages("sent");
   }
 
-  const leftPanel = <div className="min-h-[520px]">
-    <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex gap-1 overflow-x-auto">{folders.map((item) => { const Icon = item.icon; return <button type="button" key={item.id} onClick={() => setFolder(item.id)} aria-pressed={folder === item.id} className={`inline-flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-xs font-semibold transition ${folder === item.id ? "bg-blue-50 text-primary" : "text-slate-500 hover:bg-slate-50"}`}><Icon size={14}/>{item.label}</button>; })}</div>
-      <div className="flex items-center gap-2"><label className="relative block min-w-0 flex-1 sm:w-52 sm:flex-none"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><input value={search} onChange={(event) => setSearch(event.target.value)} className="h-9 w-full rounded-md border border-slate-200 pl-9 pr-3 text-xs outline-none focus:border-primary" placeholder="Search this folder" aria-label="Search email"/></label><button type="button" onClick={() => void loadMessages(folder)} aria-label="Refresh emails" title="Refresh" className="inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-slate-200 text-slate-500 transition hover:bg-slate-50"><RefreshCw size={14}/></button></div>
+  const messageListPanel = <div className="min-h-[520px]">
+    <div className="space-y-3 border-b border-slate-100 pb-4">
+      <div role="tablist" aria-label="Email folders" className="grid grid-cols-4 gap-1">{folders.map((item) => { const Icon = item.icon; return <button type="button" role="tab" key={item.id} onClick={() => { setSelectedUid(null); setSelectedMessage(null); setDetailLoading(false); setSearch(""); setFolder(item.id); }} aria-selected={folder === item.id} className={`inline-flex min-w-0 items-center justify-center gap-1.5 rounded-md px-2 py-2 text-[11px] font-semibold transition ${folder === item.id ? "bg-blue-50 text-primary" : "text-slate-500 hover:bg-slate-50"}`}><Icon size={13}/>{item.label}</button>; })}</div>
+      <div className="flex items-center gap-2"><label className="relative block min-w-0 flex-1"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><input value={search} onChange={(event) => setSearch(event.target.value)} className="h-9 w-full rounded-md border border-slate-200 pl-9 pr-3 text-xs outline-none focus:border-primary" placeholder="Search this folder" aria-label="Search email"/></label><button type="button" onClick={() => void loadMessages(folder)} aria-label="Refresh emails" title="Refresh" className="inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-slate-200 text-slate-500 transition hover:bg-slate-50"><RefreshCw size={14}/></button></div>
     </div>
     {error && <p role="alert" className="mt-4 flex items-start gap-2 rounded-md border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs leading-5 text-rose-800"><AlertCircle size={14} className="mt-0.5 shrink-0"/>{error}</p>}
     {sentNotice && <p role="status" className="mt-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs text-emerald-800">{sentNotice}</p>}
-    {listLoading && messages.length === 0 ? <div className="flex min-h-72 items-center justify-center text-sm text-slate-500"><LoaderCircle size={16} className="mr-2 animate-spin"/>Connecting to inquiries mailbox…</div>
-      : visibleMessages.length ? <div className="mt-3 divide-y divide-slate-100">{visibleMessages.map((message) => <button type="button" key={message.uid} onClick={() => { setSelectedUid(message.uid); setSentNotice(""); }} className={`block w-full rounded-md px-3 py-3 text-left transition hover:bg-slate-50 ${selectedUid === message.uid ? "bg-blue-50/70" : ""}`}><span className="flex items-center justify-between gap-3"><span className={`min-w-0 truncate text-xs ${message.unread ? "font-bold text-slate-900" : "font-semibold text-slate-700"}`}>{message.from || "Unknown sender"}</span><span className="flex shrink-0 items-center gap-2">{message.starred && <Star size={12} className="fill-amber-400 text-amber-400"/>}<span className="text-[10px] text-slate-400">{formatDate(message.date)}</span></span></span><span className="mt-1 block truncate text-xs font-semibold text-slate-800">{message.subject}</span>{message.unread && <span className="mt-2 inline-flex items-center gap-1.5 text-[10px] font-semibold text-primary"><span className="size-1.5 rounded-full bg-primary"/>Unread</span>}</button>)}</div>
+    {listLoading && messages.length === 0 ? <div className="flex min-h-72 items-center justify-center text-sm text-slate-500"><LoaderCircle size={16} className="mr-2 animate-spin"/>Loading mailbox…</div>
+      : visibleMessages.length ? <div className="mt-3 divide-y divide-slate-100">{visibleMessages.map((message) => <button type="button" key={message.uid} onClick={() => { setDetailLoading(true); setSelectedMessage(null); setSelectedUid(message.uid); setDetailVersion((value) => value + 1); setSentNotice(""); }} className={`block w-full rounded-md px-3 py-3 text-left transition hover:bg-slate-50 ${selectedUid === message.uid ? "bg-blue-50/70" : ""}`}><span className="flex items-center justify-between gap-3"><span className={`min-w-0 truncate text-xs ${message.unread ? "font-bold text-slate-900" : "font-semibold text-slate-700"}`}>{message.from || "Unknown sender"}</span><span className="flex shrink-0 items-center gap-2">{message.starred && <Star size={12} className="fill-amber-400 text-amber-400"/>}<span className="text-[10px] text-slate-400">{formatDate(message.date)}</span></span></span><span className="mt-1 block truncate text-xs font-semibold text-slate-800">{message.subject}</span>{message.unread && <span className="mt-2 inline-flex items-center gap-1.5 text-[10px] font-semibold text-primary"><span className="size-1.5 rounded-full bg-primary"/>Unread</span>}</button>)}</div>
       : !error && <div className="flex min-h-72 flex-col items-center justify-center px-5 text-center"><span className="flex size-10 items-center justify-center rounded-md bg-slate-50 text-slate-400"><Inbox size={18}/></span><h3 className="mt-3 text-sm font-bold text-slate-800">{search ? "No matching emails" : `${folders.find((item) => item.id === folder)?.label ?? "Folder"} is empty`}</h3><p className="mt-1 max-w-sm text-xs leading-5 text-slate-500">{search ? "Try another sender or subject." : "Messages from inquiries@vnet-it.com will appear here."}</p></div>}
     {hasMore && nextCursor && <button type="button" disabled={listLoading} onClick={() => void loadMessages(folder, nextCursor, true)} className="mt-3 w-full rounded-md border border-slate-200 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50">{listLoading ? "Loading…" : "Load older emails"}</button>}
   </div>;
 
-  const rightPanel = detailLoading
+  const messagePreviewPanel = detailLoading
     ? <div className="flex min-h-[520px] items-center justify-center text-sm text-slate-500"><LoaderCircle size={16} className="mr-2 animate-spin"/>Loading email…</div>
     : selectedMessage ? <div className="min-w-0 space-y-5">
         <div className="flex items-start justify-between gap-3"><h2 className="min-w-0 break-words font-heading text-lg font-bold leading-6 text-slate-950">{selectedMessage.subject}</h2><button type="button" onClick={openReply} className="inline-flex h-9 shrink-0 items-center gap-2 rounded-md border border-slate-200 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"><Reply size={14}/>Reply</button></div>
@@ -202,9 +234,9 @@ export function EmailPage() {
       title="Email"
       description="Read and reply to inquiries, and send new emails from your shared mailbox."
       headerAction={<button type="button" onClick={openComposer} className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white transition hover:bg-primary-hover"><Plus size={15}/>Compose</button>}
-      leftPanel={leftPanel}
-      rightPanel={rightPanel}
-      rightPanelLabel="Selected email"
+      leftPanel={messagePreviewPanel}
+      rightPanel={messageListPanel}
+      rightPanelLabel="Mailbox message list"
       rightPanelClassName="flex flex-col"
       rightPanelBreakpoint="xl"
     />
