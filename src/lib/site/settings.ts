@@ -7,6 +7,7 @@ export const defaultSiteSettings = {
   logoUrl: "/assets/logo.svg",
   faviconUrl: "/assets/favicon.svg",
   openGraphImageUrl: "",
+  headerCode: "",
   defaultSeoTitle: "Visionary Network | Digital Services",
   defaultSeoDescription: "Websites, applications, SEO, and digital marketing for growing businesses.",
   publicContact: { email: "hello@visionary.test", phone: "+1 555 010 2026", address: "", whatsapp: "" },
@@ -24,6 +25,7 @@ export const getSiteSettings = unstable_cache(async (): Promise<SiteSettingsView
     siteTitle: row.siteTitle, tagline: row.tagline ?? defaultSiteSettings.tagline,
     logoUrl: row.logoUrl || defaultSiteSettings.logoUrl, faviconUrl: row.faviconUrl || defaultSiteSettings.faviconUrl,
     openGraphImageUrl: row.openGraphImageUrl ?? "", defaultSeoTitle: row.defaultSeoTitle ?? defaultSiteSettings.defaultSeoTitle,
+    headerCode: row.headerCode ?? "",
     defaultSeoDescription: row.defaultSeoDescription ?? defaultSiteSettings.defaultSeoDescription,
     publicContact: { ...defaultSiteSettings.publicContact, ...strings(row.publicContact) },
     socialLinks: { ...defaultSiteSettings.socialLinks, ...strings(row.socialLinks) }

@@ -334,6 +334,7 @@ model SiteSettings {
   defaultSeoDescription String?  @db.Text
   publicContact         Json?    @db.JsonB
   socialLinks           Json?    @db.JsonB
+  headerCode            String?  @db.Text
   updatedAt             DateTime @updatedAt @db.Timestamptz(6)
 }
 

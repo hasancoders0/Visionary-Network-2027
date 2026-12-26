@@ -4,12 +4,14 @@ import { z } from "zod";
 import { getAuthenticatedUser } from "@/features/authentication/server-session";
 import { getPrismaClient } from "@/lib/database/prisma";
 import { getSiteSettings } from "@/lib/site/settings";
+import { parseHeaderCode } from "@/lib/site/header-code";
 
 const url = z.string().max(2000).refine(v => !v || (v.startsWith("/") && !v.startsWith("//")) || /^https:\/\/[^\s]+$/i.test(v), "Use an HTTPS or local asset URL.");
 const social = z.string().max(2000).refine(v => !v || /^https:\/\/[^\s]+$/i.test(v), "Use an HTTPS URL.");
 const schema = z.object({
   siteTitle: z.string().trim().min(1).max(120), tagline: z.string().max(300),
   logoUrl: url, faviconUrl: url, openGraphImageUrl: url,
+  headerCode: z.string().max(30000).refine(value => { try { parseHeaderCode(value); return true; } catch { return false; } }, "Use valid meta, link or script tags for the website head."),
   defaultSeoTitle: z.string().max(160), defaultSeoDescription: z.string().max(320),
   publicContact: z.object({ email: z.union([z.literal(""), z.email()]), phone: z.string().max(80), address: z.string().max(500), whatsapp: z.string().max(80) }),
   socialLinks: z.object({ facebook: social, linkedin: social, youtube: social, github: social })
