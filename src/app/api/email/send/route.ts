@@ -73,7 +73,8 @@ export async function POST(request: Request) {
   const smtp = createTransport({
     host: config.smtpHost,
     port: config.smtpPort,
-    secure: true,
+    secure: config.smtpPort === 465,
+    requireTLS: config.smtpPort !== 465,
     auth: { user: config.user, pass: config.pass },
     connectionTimeout: 12_000,
     greetingTimeout: 12_000,

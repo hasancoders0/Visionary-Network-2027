@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/features/dashboard/dashboard-cache";
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
@@ -8,13 +9,14 @@ import { ArrowLeft, Check, Mail, UserPlus } from "lucide-react";
 const inputClass = "mt-2 h-11 w-full rounded-md border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-4 focus:ring-primary/10";
 const labelClass = "text-xs font-semibold text-slate-700";
 
-export function ClientInvitationForm() {
+export function ClientInvitationForm({ initialName = "", initialEmail = "" }: { initialName?: string; initialEmail?: string }) {
   const router = useRouter();
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
+  const [fullName, setFullName] = useState(initialName);
+  const [email, setEmail] = useState(initialEmail);
   const [error, setError] = useState("");
   const [invitation, setInvitation] = useState<{ fullName: string; email: string } | null>(null);
   const [sending, setSending] = useState(false);
+
 
   async function submitInvite(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -22,7 +24,7 @@ export function ClientInvitationForm() {
     const normalizedEmail = email.trim().toLowerCase();
     setSending(true);
     try {
-      const response = await fetch("/api/invitations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "client", name: fullName.trim(), email: normalizedEmail }) });
+      const response = await dashboardFetch("/api/invitations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "client", name: fullName.trim(), email: normalizedEmail }) });
       const result = await response.json() as { error?: string };
       if (!response.ok) throw new Error(result.error || "Could not send this invitation.");
       setInvitation({ fullName: fullName.trim(), email: normalizedEmail });

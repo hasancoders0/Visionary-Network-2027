@@ -47,3 +47,4 @@ export async function signWorkScreenshot(key: string) {
   const { bucket } = configuration();
   return getSignedUrl(client(), new GetObjectCommand({ Bucket: bucket, Key: key }), { expiresIn: 60 * 60 });
 }
+

@@ -1,108 +1,37 @@
-import {
-  ArrowRight,
-  BarChart3,
-  Check,
-  Globe2,
-  Search,
-  Smartphone,
-  Workflow,
-} from "lucide-react";
-import Link from "next/link";
-import { PublicPageHero, SectionHeading, ClosingCallout } from "@/components/public/public-page";
-import { publicServices } from "@/data/public-services";
+import { PublicHeroIllustration } from "@/components/public/public-hero-illustration";
+import { PublicContentHero } from "@/components/public/public-content-pages";
+import { publicMetadata } from "@/lib/seo/public-seo";
+import { Suspense } from "react";
+import { ClosingCallout } from "@/components/public/public-page";
+import { CollectionSkeleton, PublishedServices } from "@/components/public/cms-public-content";
 
-export const metadata = { title: "Services" };
-
-const toneClasses: Record<string, string> = {
-  blue: "bg-blue-50 text-blue-600",
-  green: "bg-emerald-50 text-emerald-600",
-  amber: "bg-amber-50 text-amber-600",
-  violet: "bg-violet-50 text-violet-600",
-  sky: "bg-sky-50 text-sky-600",
-};
-
-function ServiceVisual() {
-  return (
-    <div className="relative rounded-md border border-white bg-white p-5 shadow-2xl shadow-blue-950/10 sm:p-6">
-      <div className="flex items-center justify-between border-b border-border pb-4">
-        <div><p className="text-[10px] font-bold uppercase tracking-[.18em] text-slate-400">Service map</p><p className="mt-1 font-heading text-sm font-bold text-slate-900">Connected capabilities</p></div>
-        <span className="flex size-10 items-center justify-center rounded-md bg-slate-950 text-white"><Workflow size={18} /></span>
-      </div>
-      <div className="relative mt-5 space-y-3">
-        {[
-          { icon: Globe2, label: "Website & application", color: "bg-blue-50 text-blue-600" },
-          { icon: Search, label: "SEO & local visibility", color: "bg-emerald-50 text-emerald-600" },
-          { icon: BarChart3, label: "Digital marketing", color: "bg-amber-50 text-amber-600" },
-        ].map((item) => {
-          const Icon = item.icon;
-          return <div key={item.label} className="flex items-center gap-3 rounded-md border border-slate-100 bg-white p-3"><span className={"flex size-10 items-center justify-center rounded-md " + item.color}><Icon size={18} /></span><span className="flex-1 text-xs font-bold text-slate-700">{item.label}</span><Check size={15} className="text-success" /></div>;
-        })}
-      </div>
-      <div className="mt-4 flex items-center gap-3 rounded-lg bg-slate-950 p-4 text-white">
-        <span className="flex size-9 items-center justify-center rounded-md bg-white/10 text-emerald-300"><Smartphone size={18} /></span>
-        <span><span className="block text-xs font-bold">Designed to work together</span><span className="mt-1 block text-[10px] text-slate-400">One plan, connected delivery</span></span>
-      </div>
-    </div>
-  );
-}
+export async function generateMetadata() { return publicMetadata({ path: "/services", title: "Services", description: "Explore website development, SEO and digital services from Visionary Network." }); }
 
 export default function ServicesPage() {
-  return (
-    <main>
-      <PublicPageHero
-        eyebrow="Our services"
-        title="The right digital work for where you want to go."
-        description="From a stronger website to a custom platform or a clearer growth plan, our services can work independently or as one connected engagement."
-        visual={<ServiceVisual />}
-      />
-
-      <section className="px-5 py-16 sm:px-8 lg:px-10 lg:py-24">
-        <div className="mx-auto max-w-7xl">
-          <SectionHeading eyebrow="What we can help with" title="Practical expertise, shaped around your goals." description="Start with one priority. Add more when the next step is clear." />
-          <div className="mt-10 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {publicServices.map((service) => {
-              const Icon = service.icon;
-              return (
-                <article key={service.number} className="group rounded-md border border-border bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-blue-200 hover:shadow-xl hover:shadow-blue-950/5">
-                  <div className="flex items-center justify-between"><span className="text-xs font-bold tracking-[.15em] text-slate-300">{service.number}</span><span className={"flex size-12 items-center justify-center rounded-md " + toneClasses[service.tone]}><Icon size={21} /></span></div>
-                  <h2 className="mt-6 font-heading text-xl font-bold text-slate-900">{service.title}</h2>
-                  <p className="mt-3 min-h-14 text-sm leading-6 text-foreground-muted">{service.description}</p>
-                  <ul className="mt-5 space-y-2.5 border-t border-slate-100 pt-5">
-                    {service.details.map((detail) => <li key={detail} className="flex items-start gap-2 text-xs leading-5 text-slate-600"><Check size={14} className="mt-0.5 shrink-0 text-success" />{detail}</li>)}
-                  </ul>
-                  <Link href={`/project-request?type=service&item=${encodeURIComponent(service.title)}&slug=${service.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`} className="mt-6 inline-flex items-center gap-2 text-sm font-bold text-primary">Discuss this service <ArrowRight size={15} className="transition group-hover:translate-x-1" /></Link>
-                </article>
-              );
-            })}
-          </div>
+  return <main>
+    <PublicContentHero eyebrow="Our services" title="Make your next move with confidence." description="From a stronger website to a custom platform or a clearer growth plan, our services can work independently or as one connected engagement." visual={<PublicHeroIllustration kind="services" />}/>
+    <Suspense fallback={<section className="mx-auto max-w-7xl px-5 py-10 sm:px-8 lg:px-10"><CollectionSkeleton count={3}/></section>}><PublishedServices /></Suspense>
+    <section id="how-we-work" className="scroll-mt-24 border-y border-slate-200 bg-[#f7fafc] px-5 py-14 sm:px-8 lg:px-10 lg:py-16">
+      <div className="mx-auto max-w-7xl">
+        <div className="max-w-2xl"><p className="text-[10px] font-bold uppercase tracking-[.17em] text-primary">How we work</p><h2 className="mt-2 font-heading text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">A clear path from first conversation to delivery.</h2><p className="mt-3 text-sm leading-6 text-slate-600 sm:text-base">You’ll know what happens next, what we need from you, and when we’ll review progress.</p></div>
+        <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            ["01", "Start with the goal", "Tell us what you want to improve, who it’s for, and what’s getting in the way."],
+            ["02", "Agree on the scope", "We confirm the deliverables, priorities, and timeline before work begins."],
+            ["03", "Build and review", "We share progress and review the work with you at agreed milestones."],
+            ["04", "Complete and plan ahead", "We deliver the agreed work and discuss any useful next step together."],
+          ].map(([number, title, description], index) => (
+            <article key={number} className="group relative flex min-h-52 flex-col border border-slate-200 bg-white p-5 shadow-[0_8px_24px_-22px_rgba(15,23,42,.4)] transition duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-lg hover:shadow-blue-950/[.05] sm:p-6">
+              <div className="flex items-center gap-3"><span className="flex size-10 shrink-0 items-center justify-center border border-blue-100 bg-blue-50 font-heading text-sm font-bold text-primary">{number}</span><span className="h-px flex-1 bg-slate-200" /><span className="size-2 shrink-0 rounded-full border border-blue-200 bg-white" /></div>
+              <p className="mt-5 text-[9px] font-bold uppercase tracking-[.15em] text-slate-400">Step {number}</p>
+              <h3 className="mt-1.5 font-heading text-base font-bold leading-6 text-slate-950">{title}</h3>
+              <p className="mt-2 text-sm leading-6 text-slate-600">{description}</p>
+              {index < 3 && <span aria-hidden="true" className="pointer-events-none absolute -right-2 top-9 z-10 hidden size-4 rotate-45 border-r border-t border-slate-200 bg-white lg:block" />}
+            </article>
+          ))}
         </div>
-      </section>
-
-      <section className="border-y border-border bg-slate-950 px-5 py-16 text-white sm:px-8 lg:px-10 lg:py-20">
-        <div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[.8fr_1.2fr]">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[.2em] text-emerald-300">A simple process</p>
-            <h2 className="mt-3 font-heading text-3xl font-extrabold leading-tight sm:text-4xl">Clarity at every step.</h2>
-            <p className="mt-4 max-w-md text-sm leading-6 text-slate-300">We keep the work visible, decisions documented, and the next action clear for everyone involved.</p>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {[
-              ["01", "Discover", "Understand goals, users, and constraints."],
-              ["02", "Define", "Agree scope, deliverables, and milestones."],
-              ["03", "Deliver", "Build, review, and refine the work together."],
-              ["04", "Support", "Plan improvements and ongoing care."],
-            ].map(([number, title, description]) => (
-              <div key={number} className="rounded-md border border-white/10 bg-white/[.04] p-5">
-                <span className="text-xs font-bold tracking-[.16em] text-emerald-300">{number}</span>
-                <h3 className="mt-3 font-heading text-base font-bold">{title}</h3>
-                <p className="mt-2 text-xs leading-5 text-slate-400">{description}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <ClosingCallout title="Let’s find the right place to start." description="Share what you are working toward and we’ll help shape a practical first step." />
-    </main>
-  );
+      </div>
+    </section>
+    <ClosingCallout title="Start with the work that matters most." description="Share your priorities and we’ll help you define a practical first step." />
+  </main>;
 }

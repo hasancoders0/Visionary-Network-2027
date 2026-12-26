@@ -27,6 +27,7 @@ const captureEmpty = document.getElementById("captureEmpty");
 const captureTime = document.getElementById("captureTime");
 const viewDiaryButton = document.getElementById("viewDiaryButton");
 const message = document.getElementById("message");
+const syncAlert = document.getElementById("syncAlert");
 const captureSource = document.getElementById("captureSource");
 let projects = [];
 let currentUser = null;
@@ -37,6 +38,21 @@ let trackingProject = null;
 let databaseTotals = { projectId: null, todaySeconds: 0, weekSeconds: 0 };
 let ticker;
 let noteSaveTimer;
+let pendingNote = null;
+let noteSaveQueue = Promise.resolve();
+
+function flushWorkNote() {
+  clearTimeout(noteSaveTimer);
+  if (!pendingNote) return noteSaveQueue;
+  const { projectId, value } = pendingNote;
+  pendingNote = null;
+  noteSaveQueue = noteSaveQueue.catch(() => {}).then(async () => {
+    const { workNotes = {} } = await chrome.storage.local.get("workNotes");
+    workNotes[projectId] = value;
+    await chrome.storage.local.set({ workNotes });
+  });
+  return noteSaveQueue;
+}
 let latestImageUrl = null;
 let captureAudioContext = null;
 let preparedCaptureTab = null;
@@ -74,6 +90,13 @@ function showMessage(text, isError = false) {
   message.textContent = text;
   message.classList.toggle("error", isError);
   if (text) setTimeout(() => { if (message.textContent === text) message.textContent = ""; }, isError ? 15000 : 5000);
+}
+
+async function refreshSyncAlert() {
+  const state = await chrome.storage.local.get(["lastSessionSyncError", "lastScreenshotSyncError", "lastCaptureError"]);
+  const errors = [...new Set([state.lastSessionSyncError, state.lastScreenshotSyncError, state.lastCaptureError].filter(Boolean))];
+  syncAlert.textContent = errors.join(" ");
+  syncAlert.hidden = !errors.length;
 }
 
 function send(action, data = {}) {
@@ -225,6 +248,7 @@ function openProject(project) {
     showMessage("Stop the current session before switching projects.", true);
     return;
   }
+  void flushWorkNote().catch((error) => showMessage(error.message, true));
   selectedProject = project;
   databaseTotals = { projectId: project.id, todaySeconds: 0, weekSeconds: 0 };
   const compactProject = { id: project.id, title: project.title, projectNumber: project.data?.projectNumber, projectSlug: project.data?.projectSlug };
@@ -325,8 +349,9 @@ async function refreshLatestCapture(projectId) {
 }
 
 async function loadWorkNote(projectId) {
+  await noteSaveQueue;
   const { workNotes = {} } = await chrome.storage.local.get("workNotes");
-  workNote.value = workNotes[projectId] || "";
+  if (selectedProject?.id === projectId && !pendingNote) workNote.value = workNotes[projectId] || "";
 }
 
 async function loadProjects(baseUrl, token, preferredProjectId, openSavedProject = false) {
@@ -344,6 +369,7 @@ async function loadProjects(baseUrl, token, preferredProjectId, openSavedProject
 }
 
 async function clearLocalSession() {
+  await flushWorkNote();
   const state = await chrome.storage.local.get(["tracking", "apiBaseUrl", "extensionToken"]);
   if (state.tracking) await send("stop").catch(() => {});
   if (state.apiBaseUrl && state.extensionToken) {
@@ -408,6 +434,7 @@ trackingToggle.addEventListener("change", async () => {
   let startCommitted = false;
   let captureTabId = null;
   try {
+    await flushWorkNote();
     const shouldStart = trackingToggle.checked;
     if (shouldStart) prepareCaptureSound();
     const source = captureSource.value;
@@ -481,12 +508,9 @@ captureSource.addEventListener("change", async () => {
 
 workNote.addEventListener("input", () => {
   if (!selectedProject) return;
+  pendingNote = { projectId: selectedProject.id, value: workNote.value };
   clearTimeout(noteSaveTimer);
-  noteSaveTimer = setTimeout(async () => {
-    const { workNotes = {} } = await chrome.storage.local.get("workNotes");
-    workNotes[selectedProject.id] = workNote.value;
-    await chrome.storage.local.set({ workNotes });
-  }, 300);
+  noteSaveTimer = setTimeout(() => { void flushWorkNote().catch((error) => showMessage(error.message, true)); }, 300);
 });
 
 viewDiaryButton.addEventListener("click", async () => {
@@ -499,6 +523,14 @@ viewDiaryButton.addEventListener("click", async () => {
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
+  if (changes.extensionToken && !changes.extensionToken.newValue) {
+    currentUser = null;
+    selectedProject = null;
+    loginView.hidden = false;
+    trackerView.hidden = true;
+    accountHeader.hidden = true;
+  }
+  if (changes.lastSessionSyncError || changes.lastScreenshotSyncError || changes.lastCaptureError) void refreshSyncAlert();
   refreshState();
   if (changes.lastCaptureAt && selectedProject) refreshLatestCapture(selectedProject.id);
   if (changes.lastCaptureError?.newValue) showMessage(changes.lastCaptureError.newValue, true);
@@ -511,6 +543,7 @@ chrome.runtime.onMessage.addListener((incoming) => {
 });
 
 async function initialize() {
+  await refreshSyncAlert();
   const saved = await chrome.storage.local.get(["apiBaseUrl", "extensionToken", "extensionExpiresAt", "extensionUser", "selectedProject", "tracking"]);
   if (!saved.tracking && saved.apiBaseUrl && saved.apiBaseUrl.replace(/\/$/, "") !== APP_BASE_URL) {
     // When upgrading from the old localhost default, release that server-side

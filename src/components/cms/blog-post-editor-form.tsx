@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { ArrowLeft, ArrowUpRight, Clock3, Eye, Globe2, Search, Tag, X } from "lucide-react";
+import { ArrowUpRight, Clock3, Eye, Globe2, Search, Tag, X } from "lucide-react";
 import { RichContentEditor, sanitizeRichHtml } from "@/components/cms/rich-content-editor";
 import { ImageSourceField } from "@/components/shared/image-source-field";
 
@@ -20,8 +20,9 @@ function toEditableSlug(value: string) {
 
 export function BlogPostEditorForm() {
   const [title, setTitle] = useState("");
-  const [slug, setSlug] = useState("");
+  const [customSlug, setSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
+  const slug = slugEdited ? customSlug : toSlug(title);
   const [excerpt, setExcerpt] = useState("");
   const [metaTitle, setMetaTitle] = useState("");
   const [metaTitleEdited, setMetaTitleEdited] = useState(false);
@@ -39,11 +40,8 @@ export function BlogPostEditorForm() {
   const previewReturnFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => () => { if (thumbnail) URL.revokeObjectURL(thumbnail); }, [thumbnail]);
-  useEffect(() => {
-    if (!slugEdited) setSlug(toSlug(title));
-  }, [title, slugEdited]);
 
-  useEffect(() => {
+useEffect(() => {
     if (!previewOpen) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -79,8 +77,7 @@ export function BlogPostEditorForm() {
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <Link href="/cms/blogs" className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 transition hover:text-primary"><ArrowLeft size={14} />Back to blogs</Link>
-          <p className="mt-5 text-[10px] font-bold uppercase tracking-[.18em] text-primary">Insights CMS</p>
+          <p className="text-[10px] font-bold uppercase tracking-[.18em] text-primary">Insights CMS</p>
           <h2 className="mt-2 font-heading text-3xl font-extrabold tracking-tight text-slate-950">Create blog post</h2>
           <p className="mt-2 text-sm leading-6 text-slate-500">Write, format, and prepare search details in one focused editor.</p>
         </div>
@@ -113,7 +110,7 @@ export function BlogPostEditorForm() {
           <section className="rounded-md border border-border bg-white p-5 shadow-sm sm:p-6">
             <div className="flex items-center gap-2"><span className="flex size-7 items-center justify-center rounded-md bg-blue-50 text-[10px] font-extrabold text-primary">02</span><h3 className="font-heading text-base font-bold text-slate-900">Thumbnail image</h3></div>
             <div className="mt-5 space-y-4">
-              <ImageSourceField title="Blog thumbnail" value={thumbnail} name={thumbnailName} onChange={(url, name) => { setThumbnail(url); setThumbnailName(name); }} recommendations={["Article card: 1200 × 750 px (8:5)", "Article page cover: 1600 × 900 px (16:9)"]} />
+              <ImageSourceField allowLibrary title="Blog thumbnail" value={thumbnail} name={thumbnailName} onChange={(url, name) => { setThumbnail(url); setThumbnailName(name); }} recommendations={["Article card: 1200 × 750 px (8:5)", "Article page cover: 1600 × 900 px (16:9)"]} />
               <div className="max-w-2xl">
                 <label className={`block w-full ${labelClass}`}>Image alt text
                   <input value={thumbnailAlt} onChange={(event) => setThumbnailAlt(event.target.value)} className={inputClass} placeholder="Describe the image for accessibility" />
@@ -175,3 +172,4 @@ export function BlogPostEditorForm() {
     </div>
   );
 }
+

@@ -1,10 +1,11 @@
 "use client";
+import { dashboardFetch } from "@/features/dashboard/dashboard-cache";
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Mail, UserPlus } from "lucide-react";
-import { loadTeamMembers, saveTeamMembers, type EmploymentType, type TeamMemberRecord, type TeamRole } from "@/features/team/team-preview-store";
+import type { EmploymentType, TeamRole } from "@/features/team/team-preview-store";
 
 const inputClass = "mt-2 h-11 w-full rounded-md border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-4 focus:ring-primary/10";
 const labelClass = "text-xs font-semibold text-slate-700";
@@ -29,23 +30,9 @@ export function TeamInvitationForm() {
     setSending(true);
     try {
       const roleCode = role === "Admin" ? "ADMIN" : role === "Salesperson" ? "SALESPERSON" : "EMPLOYEE";
-      const response = await fetch("/api/invitations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "team", name: name.trim(), email: normalizedPersonalEmail, businessEmail: normalizedBusinessEmail, role: roleCode, employmentType, title: title.trim(), canManageSite: role === "Admin" || (role === "Employee" && canManageSite) }) });
+      const response = await dashboardFetch("/api/invitations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "team", name: name.trim(), email: normalizedPersonalEmail, businessEmail: normalizedBusinessEmail, role: roleCode, employmentType, title: title.trim(), canManageSite: role === "Admin" || (role === "Employee" && canManageSite) }) });
       const result = await response.json() as { error?: string; invitationId?: string; acceptUrl?: string };
       if (!response.ok || !result.invitationId || !result.acceptUrl) throw new Error(result.error || "Could not send this invitation.");
-      const invitation: TeamMemberRecord = {
-        id: result.invitationId,
-        name: name.trim(),
-        personalEmail: normalizedPersonalEmail,
-        email: normalizedBusinessEmail,
-        role,
-        employmentType,
-        title: title.trim(),
-        canManageSite: role === "Admin" || (role === "Employee" && canManageSite),
-        publicProfile: false,
-        profileComplete: false,
-        status: "Invitation pending",
-      };
-      saveTeamMembers([...loadTeamMembers().filter((member) => member.id !== invitation.id), invitation]);
       router.push(`/team-management?invite=${encodeURIComponent(result.acceptUrl)}`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not send this invitation.");

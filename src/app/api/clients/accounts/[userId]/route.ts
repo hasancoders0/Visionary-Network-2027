@@ -23,7 +23,11 @@ export async function GET(_request: Request, context: RouteContext) {
       where: { id: userId, role: "CLIENT" },
       select: { id: true, email: true, username: true, status: true, createdAt: true, clientProfile: { select: { fullName: true, email: true, companyName: true, phone: true, location: true, source: true, registrationStatus: true, whatsappNumber: true } } },
     });
-    if (!account) return NextResponse.json({ error: "This client account could not be found." }, { status: 404 });
+    if (!account) {
+      const profile = await getPrismaClient().clientProfile.findFirst({ where: { id: userId, userId: null } });
+      if (!profile) return NextResponse.json({ error: "Client not found." }, { status: 404 });
+      return NextResponse.json({ client: { id: profile.id, fullName: profile.fullName, accountEmail: "", username: "", userStatus: "UNREGISTERED", email: profile.email ?? "", companyName: profile.companyName ?? "", phone: profile.phone ?? "", location: profile.location ?? "", source: profile.source ?? "", whatsappNumber: profile.whatsappNumber ?? "", registrationStatus: profile.registrationStatus } });
+    }
     return NextResponse.json({ client: {
       id: account.id,
       accountEmail: account.email ?? "",
@@ -57,13 +61,20 @@ export async function PATCH(request: Request, context: RouteContext) {
     const contactEmail = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     const userStatus = typeof body.userStatus === "string" ? body.userStatus : "";
     const registrationStatus = typeof body.registrationStatus === "string" ? body.registrationStatus : "";
+    const prisma = getPrismaClient();
+    const unregistered = await prisma.clientProfile.findFirst({ where: { id: userId, userId: null }, select: { id: true } });
+    if (unregistered) {
+      if (!fullName || (contactEmail && !emailPattern.test(contactEmail))) return NextResponse.json({ error: "Enter valid client details." }, { status: 400 });
+      const optional = (key: string) => typeof body[key] === "string" ? (body[key] as string).trim() || null : null;
+      await prisma.clientProfile.update({ where: { id: userId }, data: { fullName, email: contactEmail || null, companyName: optional("companyName"), phone: optional("phone"), location: optional("location"), source: optional("source"), whatsappNumber: optional("whatsappNumber") } });
+      return NextResponse.json({ ok: true });
+    }
     if (!fullName || !emailPattern.test(accountEmail)) return NextResponse.json({ error: "Enter a client name and a valid account email." }, { status: 400 });
     if (username && !/^[a-zA-Z0-9._-]{3,32}$/.test(username)) return NextResponse.json({ error: "Username must be 3–32 characters using letters, numbers, periods, underscores, or hyphens." }, { status: 400 });
     if (!userStatuses.includes(userStatus as typeof userStatuses[number])) return NextResponse.json({ error: "Choose a valid account status." }, { status: 400 });
     if (!registrationStatuses.includes(registrationStatus as typeof registrationStatuses[number])) return NextResponse.json({ error: "Choose a valid client profile status." }, { status: 400 });
     if (contactEmail && !emailPattern.test(contactEmail)) return NextResponse.json({ error: "Enter a valid contact email or leave it blank." }, { status: 400 });
 
-    const prisma = getPrismaClient();
     const existing = await prisma.user.findFirst({ where: { id: userId, role: "CLIENT" }, select: { id: true, clientProfile: { select: { id: true } } } });
     if (!existing) return NextResponse.json({ error: "This client account could not be found." }, { status: 404 });
 

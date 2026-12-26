@@ -1,17 +1,10 @@
-import { Users } from "lucide-react";
-import { CollectionPage } from "@/components/public/public-content-pages";
+import { publicMetadata } from "@/lib/seo/public-seo";
+import { PublicContentHero } from "@/components/public/public-content-pages";
+import { CollectionSkeleton, PublishedTeamProfiles } from "@/components/public/cms-public-content";
 
-export const metadata = { title: "Team" };
+export async function generateMetadata() { return publicMetadata({ path: "/team", title: "Team", description: "Meet the publicly listed Visionary Network team members." }); }
 
 export default function TeamPage() {
-  return <CollectionPage
-    eyebrow="Our team"
-    title="Meet the people behind the work."
-    description="Get to know the specialists who plan, build, and grow digital work with our clients."
-    emptyTitle="Team profiles are being prepared."
-    emptyDescription="Published team profiles will appear here when the team directory is connected. We’ll share verified roles and introductions so you know who is working with you."
-    icon={Users}
-    linkHref="/project-request"
-    linkLabel="Talk with our team"
-  />;
+  return <main><PublicContentHero eyebrow="Our team" title="Meet the people behind the work." description="Get to know the team members who have chosen to share a public profile." /><Suspense fallback={<section className="mx-auto max-w-6xl px-5 py-12 sm:px-8 lg:px-10"><CollectionSkeleton count={3} /></section>}><PublishedTeamProfiles /></Suspense></main>;
 }
+import { Suspense } from "react";

@@ -1,8 +1,28 @@
 :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #0f172a; background: #f8fafc; }
+:root {
+  --background: #f8fafc;
+  --surface: #fff;
+  --surface-muted: #f1f5f9;
+  --foreground: #0f172a;
+  --foreground-muted: #475569;
+  --border: #e2e8f0;
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --success: #10b981;
+}
 * { box-sizing: border-box; }
 body { width: 100%; min-width: 260px; margin: 0; }
 [hidden] { display: none !important; }
 .app { display: flex; min-height: 100vh; flex-direction: column; padding: 16px; }
+.workspace-heading { display: flex; align-items: center; gap: 10px; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
+.workspace-icon { display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.workspace-icon img { width: 26px; height: 26px; }
+.workspace-heading > div { display: grid; gap: 2px; }
+.workspace-heading strong { color: var(--foreground); font-size: 15px; font-weight: 700; letter-spacing: -.02em; }
+.workspace-heading div span { color: var(--foreground-muted); font-size: 11px; }
+.section-heading h1, .login-card h1 { letter-spacing: -.025em; }
+.project-row:focus-visible, button:focus-visible, select:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.period-stats > div { border-radius: 6px; background: var(--surface-muted); padding: 9px; }
 #trackerView { display: flex; min-height: 0; flex: 1; flex-direction: column; }
 .topline { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
 .profile-summary { display: flex; min-width: 0; align-items: center; gap: 10px; }
@@ -81,3 +101,9 @@ body { width: 100%; min-width: 260px; margin: 0; }
 .capture-preferences select:disabled { cursor: not-allowed; opacity: .65; }
 .capture-preferences span { grid-column: 1 / -1; color: #64748b; font-size: 10px; text-align: center; }
 @media (max-width: 320px) { .app { padding: 14px; } .project-status { padding-inline: 4px; font-size: 8px; } }
+.project-table, .session-card, .capture-card, .login-card { border-radius: 8px; }
+.project-table-head { background: var(--surface-muted); color: var(--foreground-muted); }
+.project-status { color: var(--primary); font-weight: 600; }
+.session-time { color: var(--primary); }
+.tracking-control input:checked + .switch { background: var(--success); }
+.sync-alert { margin: 0 0 12px; border: 1px solid #fcd34d; border-radius: 8px; padding: 10px; color: #854d0e; background: #fffbeb; font-size: 12px; line-height: 1.45; }

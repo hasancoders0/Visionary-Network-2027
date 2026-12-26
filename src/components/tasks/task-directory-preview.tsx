@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { CalendarDays, CheckSquare2, Clock3, FolderKanban, Pencil, UserRound } from "lucide-react";
+import { CalendarDays, CheckSquare2, Clock3, FolderKanban, UserRound } from "lucide-react";
 import type { WorkspaceRecord } from "@/features/dashboard/workspace-preview-store";
 import { sanitizeRichHtml } from "@/components/cms/rich-content-editor";
 
@@ -11,7 +10,7 @@ function Detail({ label, value, icon: Icon }: { label: string; value?: string; i
   </div>;
 }
 
-export function TaskDirectoryPreview({ task, canEdit = false, editHref }: { task?: WorkspaceRecord; canEdit?: boolean; editHref?: string }) {
+export function TaskDirectoryPreview({ task }: { task?: WorkspaceRecord }) {
   if (!task) return <div className="flex min-h-72 items-center justify-center text-center text-sm text-slate-500">Select a task to preview its details.</div>;
 
   const { data } = task;
@@ -29,7 +28,6 @@ export function TaskDirectoryPreview({ task, canEdit = false, editHref }: { task
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-2">
           <h2 className="min-w-0 break-words font-heading text-lg font-bold leading-6 text-slate-950">{task.title}</h2>
-          {canEdit && editHref && <Link href={editHref} aria-label={`Edit task: ${task.title}`} title="Edit task" className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-slate-200 text-slate-500 transition hover:border-blue-200 hover:bg-blue-50 hover:text-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"><Pencil size={14} /></Link>}
         </div>
         <span className="mt-2 inline-flex max-w-full whitespace-normal rounded-md bg-blue-50 px-2.5 py-1.5 text-[10px] font-bold leading-4 text-primary">{task.status}</span>
       </div>

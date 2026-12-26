@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { WorkDiaryEntry } from "@/components/work-diary/types";
 
@@ -26,10 +26,11 @@ export function WorkDiaryCalendar({ minDate, maxDate, selectedDate, onSelect, en
     const date = selectedDate ? new Date(`${selectedDate}T00:00:00Z`) : new Date(`${maxDate}T00:00:00Z`);
     return monthStart(date);
   });
-  useEffect(() => {
-    if (!selectedDate) return;
-    setVisibleMonth(monthStart(new Date(`${selectedDate}T00:00:00Z`)));
-  }, [selectedDate]);
+  const [previousSelection, setPreviousSelection] = useState(selectedDate);
+  if (selectedDate !== previousSelection) {
+    setPreviousSelection(selectedDate);
+    if (selectedDate) setVisibleMonth(monthStart(new Date(selectedDate + "T00:00:00Z")));
+  }
   const days = useMemo(() => {
     const first = monthStart(visibleMonth);
     const offset = (first.getUTCDay() + 6) % 7;

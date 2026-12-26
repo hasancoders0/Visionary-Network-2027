@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { getPrismaClient } from "@/lib/database/prisma";
@@ -30,7 +31,7 @@ function sign(value: string) {
 }
 
 export function createSessionToken(userId: string) {
-  const payload = Buffer.from(JSON.stringify({ sub: userId, exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({ sub: userId, iat: Date.now(), exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS })).toString("base64url");
   return `${payload}.${sign(payload)}`;
 }
 
@@ -47,7 +48,7 @@ function readSignedToken(token: string | undefined) {
   const received = Buffer.from(signature);
   if (expected.length !== received.length || !timingSafeEqual(expected, received)) return null;
   try {
-    const value = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { sub?: string; sid?: string; exp?: number; aud?: string };
+    const value = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { sub?: string; sid?: string; exp?: number; aud?: string; iat?: number };
     return value.sub && value.exp && value.exp > Date.now() / 1000 ? value : null;
   } catch {
     return null;
@@ -68,24 +69,27 @@ export function sessionCookieOptions() {
   return { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/", maxAge: SESSION_TTL_SECONDS };
 }
 
-export async function getAuthenticatedUser(request?: Request): Promise<AuthUser | null> {
+async function readAuthenticatedUser(request?: Request): Promise<AuthUser | null> {
   const bearer = request?.headers.get("authorization");
   let userId: string | null;
   let extensionSessionId: string | undefined;
+  let sessionIssuedAt: number | undefined;
   if (bearer?.startsWith("Bearer ")) {
     const extensionSession = readExtensionSessionToken(bearer.slice(7).trim());
     userId = extensionSession?.userId ?? null;
     extensionSessionId = extensionSession?.sessionId;
   } else {
     const cookieStore = await cookies();
-    userId = readSessionToken(cookieStore.get(COOKIE_NAME)?.value);
+    const token = cookieStore.get(COOKIE_NAME)?.value;
+    userId = readSessionToken(token);
+    sessionIssuedAt = readSignedToken(token)?.iat;
   }
   if (!userId) return null;
   const user = await getPrismaClient().user.findUnique({
     where: { id: userId },
     select: {
       id: true, email: true, role: true, status: true, invitationStatus: true,
-      activeExtensionSessionId: true, activeExtensionSessionExpiresAt: true,
+      passwordChangedAt: true, activeExtensionSessionId: true, activeExtensionSessionExpiresAt: true,
       adminProfile: { select: { name: true, image: true, title: true, canManageSite: true } },
       employeeProfile: { select: { name: true, image: true, title: true, canManageSite: true } },
       salespersonProfile: { select: { name: true, image: true, title: true } },
@@ -93,9 +97,16 @@ export async function getAuthenticatedUser(request?: Request): Promise<AuthUser 
     },
   });
   if (!user || user.status !== "ACTIVE" || user.invitationStatus !== "ACCEPTED" || !user.email || !AUTH_ROLES.includes(user.role)) return null;
+  if (!extensionSessionId && user.passwordChangedAt && (!sessionIssuedAt || sessionIssuedAt < user.passwordChangedAt.getTime())) return null;
   if (extensionSessionId && (user.activeExtensionSessionId !== extensionSessionId || !user.activeExtensionSessionExpiresAt || user.activeExtensionSessionExpiresAt.getTime() <= Date.now())) return null;
   const profile = user.adminProfile ?? user.employeeProfile ?? user.salespersonProfile;
   return { id: user.id, name: profile?.name ?? user.clientProfile?.fullName ?? user.email, email: user.email, image: profile?.image ?? null, role: user.role, title: profile?.title ?? null, canManageSite: user.adminProfile?.canManageSite ?? user.employeeProfile?.canManageSite ?? false, ...(extensionSessionId ? { extensionSessionId } : {}) };
 }
 
 export const authCookieName = COOKIE_NAME;
+
+// React cache deduplicates cookie-based authentication within a server render.
+const getRenderUser = cache(() => readAuthenticatedUser());
+export function getAuthenticatedUser(request?: Request) {
+  return request ? readAuthenticatedUser(request) : getRenderUser();
+}

@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request, context: { params: Promise<{ uid: string; attachmentIndex: string }> }) {
   const user = await getAuthenticatedUser();
   if (!user) return NextResponse.json({ error: "Please sign in to access email attachments." }, { status: 401 });
-  if (user.role !== "ADMIN") return NextResponse.json({ error: "Only administrators can access shared mailbox attachments." }, { status: 403 });
+  if (user.role === "CLIENT") return NextResponse.json({ error: "Client accounts cannot access shared mailbox attachments." }, { status: 403 });
 
   const { uid, attachmentIndex } = await context.params;
   const folder = new URL(request.url).searchParams.get("folder") ?? "inbox";

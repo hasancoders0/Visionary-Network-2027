@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { createExtensionSessionToken, EXTENSION_SESSION_TTL_SECONDS } from "@/features/authentication/server-session";
 import { extensionCorsJson, extensionCorsOptions } from "@/lib/http/extension-cors";
 import { getPrismaClient } from "@/lib/database/prisma";
+import { lockTrackingAccount } from "@/features/work-diary/tracking-policy";
 
 export async function OPTIONS(request: Request) {
   return extensionCorsOptions(request);
@@ -34,20 +35,14 @@ export async function POST(request: Request) {
     const now = new Date();
     const expiresAt = new Date(now.getTime() + EXTENSION_SESSION_TTL_SECONDS * 1000);
     const sessionId = randomUUID();
-    const sessionClaimed = await getPrismaClient().user.updateMany({
-      where: {
-        id: user.id,
-        OR: [
-          { activeExtensionSessionId: null },
-          { activeExtensionSessionExpiresAt: null },
-          { activeExtensionSessionExpiresAt: { lte: now } },
-        ],
-      },
-      data: { activeExtensionSessionId: sessionId, activeExtensionSessionExpiresAt: expiresAt },
-    });
-    if (sessionClaimed.count !== 1) {
-      return extensionCorsJson(request, { error: "This account is already signed in to another V-Net Time Tracker extension. Sign out there first, then try again." }, { status: 409, headers: { "Cache-Control": "no-store" } });
-    }
+    await getPrismaClient().$transaction(async tx => {
+      await lockTrackingAccount(tx, user.id);
+      await tx.user.update({ where: { id: user.id }, data: { activeExtensionSessionId: sessionId, activeExtensionSessionExpiresAt: expiresAt } });
+      // The previous browser cannot submit after revocation. Close its unconfirmed
+      // open segments at their start; completed checkpoints remain intact.
+      const open = await tx.workSession.findMany({ where: { userId: user.id, endedAt: null, source: "TRACKED" }, select: { id: true, startedAt: true } });
+      for (const segment of open) await tx.workSession.update({ where: { id: segment.id }, data: { endedAt: segment.startedAt, durationSeconds: 0 } });
+    }, { timeout: 20000 });
 
     const profile = user.adminProfile ?? user.employeeProfile ?? user.salespersonProfile;
     return extensionCorsJson(request, {

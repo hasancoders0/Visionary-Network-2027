@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
+import { PublicHeroIllustration } from "./public-hero-illustration";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Check, CircleHelp, type LucideIcon } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BookOpen, Check, CircleHelp, type LucideIcon } from "lucide-react";
 
 type PageSection = {
   title: string;
@@ -8,15 +9,32 @@ type PageSection = {
   bullets?: string[];
 };
 
-export function PublicContentHero({ eyebrow, title, description }: { eyebrow: string; title: string; description: string }) {
+export function PublicContentHero({ eyebrow, title, description, visual }: { eyebrow: string; title: string; description: string; visual?: ReactNode }) {
+  const normalizedEyebrow = eyebrow.toLowerCase();
+  const visualKind = normalizedEyebrow.includes("case") || normalizedEyebrow.includes("work") ? "case-studies"
+    : normalizedEyebrow.includes("product") ? "products"
+    : normalizedEyebrow.includes("services") ? "services"
+    : normalizedEyebrow.includes("insight") ? "insights"
+    : normalizedEyebrow.includes("team") ? "team"
+    : normalizedEyebrow.includes("contact") ? "contact"
+    : normalizedEyebrow.includes("question") ? "faq"
+    : normalizedEyebrow.includes("project") ? "project"
+    : normalizedEyebrow.includes("policy") || normalizedEyebrow.includes("policies") ? "policy"
+    : normalizedEyebrow.includes("tracker") ? "tracker"
+    : normalizedEyebrow.includes("tools") ? "tools"
+    : normalizedEyebrow.includes("area") || normalizedEyebrow.includes("local") ? "service-areas"
+    : "about";
   return (
-    <section className="relative isolate overflow-hidden border-b border-border/70 bg-gradient-to-br from-white via-[#F8FBFF] to-[#F0FBF8]">
-      <div aria-hidden="true" className="pointer-events-none absolute -left-36 top-8 -z-10 size-[25rem] rounded-full bg-blue-200/35 blur-3xl" />
-      <div aria-hidden="true" className="pointer-events-none absolute -right-24 top-0 -z-10 size-[23rem] rounded-full bg-emerald-100/70 blur-3xl" />
-      <div className="mx-auto max-w-7xl px-5 py-14 sm:px-8 sm:py-20 lg:px-10 lg:py-24">
-        <p className="text-xs font-bold uppercase tracking-[.18em] text-primary">{eyebrow}</p>
-        <h1 className="mt-4 max-w-4xl font-heading text-4xl font-extrabold leading-[1.08] tracking-tight text-slate-950 sm:text-5xl lg:text-6xl">{title}</h1>
-        <p className="mt-5 max-w-2xl text-base leading-7 text-foreground-muted sm:text-lg sm:leading-8">{description}</p>
+    <section className="relative isolate overflow-hidden border-b border-blue-100 bg-[#f5f8fc]">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_78%_45%,rgba(191,219,254,0.52),transparent_34%),linear-gradient(120deg,#f8fafc_0%,#f1f6fd_58%,#f8fafc_100%)]" />
+      <div aria-hidden="true" className="home-grid pointer-events-none absolute inset-0 -z-10 opacity-15" />
+      <div className="mx-auto grid max-w-7xl items-center gap-8 px-5 py-12 sm:px-8 sm:py-16 lg:grid-cols-[1.1fr_.9fr] lg:gap-12 lg:px-10 lg:py-[4.5rem]">
+        <div className="max-w-3xl border-l-[3px] border-primary pl-5 sm:pl-7">
+          <p className="text-[11px] font-bold uppercase tracking-[.15em] text-primary">{eyebrow}</p>
+          <h1 className="mt-3 font-heading text-4xl font-bold leading-[1.1] tracking-tight text-slate-950 sm:text-5xl">{title}</h1>
+          <p className="mt-4 max-w-2xl text-base leading-7 text-slate-600 sm:text-lg">{description}</p>
+        </div>
+        {visual ?? <PublicHeroIllustration kind={visualKind} />}
       </div>
     </section>
   );

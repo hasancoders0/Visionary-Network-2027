@@ -24,14 +24,17 @@ export function ScrollReveal({ children, className, stagger = 0 }: ScrollRevealP
     const media = gsap.matchMedia();
     media.add("(prefers-reduced-motion: no-preference)", () => {
       const items = gsap.utils.toArray<HTMLElement>("[data-scroll-reveal]", container);
-      gsap.set(items, { autoAlpha: 0, y: 24, scale: 0.985, transformOrigin: "50% 100%" });
-
       items.forEach((item, index) => {
-        gsap.to(item, {
+        gsap.fromTo(item, {
+          autoAlpha: 0,
+          y: 18,
+          scale: 0.99,
+          transformOrigin: "50% 100%",
+        }, {
           autoAlpha: 1,
           y: 0,
           scale: 1,
-          duration: 0.75,
+          duration: 0.55,
           delay: (index % 3) * stagger,
           ease: "power3.out",
           scrollTrigger: {
@@ -39,6 +42,7 @@ export function ScrollReveal({ children, className, stagger = 0 }: ScrollRevealP
             start: "top 90%",
             once: true,
           },
+          immediateRender: false,
         });
       });
     }, container);

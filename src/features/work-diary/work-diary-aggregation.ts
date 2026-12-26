@@ -17,6 +17,7 @@ export function aggregateWorkDiaryEntries(date: string, entries: WorkDiaryEntry[
     workedMinutes,
     manualMinutes,
     screenshots: entries.flatMap((entry) => entry.screenshots),
+    timeRanges: entries.flatMap((entry) => entry.timeRanges ?? []),
     notes: entries.flatMap((entry) => entry.notes ?? []),
   };
 }

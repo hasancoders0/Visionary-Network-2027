@@ -1,7 +1,7 @@
 export type InquiryKind = "service" | "product" | "other";
-export type InquiryStatus = "New" | "Reviewing" | "Contacted" | "Qualified" | "Closed";
+export type InquiryStatus = "New" | "Reviewing" | "Reviewed" | "Contacted" | "Qualified" | "Closed";
 export type InquiryContactMethod = "email" | "whatsapp";
-
+export type PackageDetails = { key: string; name: string; description: string; price: string; deliveryDays: string; revisions: string; features: string };
 export type InquiryRecord = {
   id: string;
   createdAt: string;
@@ -11,6 +11,7 @@ export type InquiryRecord = {
   kind: InquiryKind;
   itemName: string;
   slug: string;
+  packageDetails?: PackageDetails | null;
   timeline: string;
   budget: string;
   brief: string;
@@ -18,21 +19,3 @@ export type InquiryRecord = {
   whatsappNumber: string;
   status: InquiryStatus;
 };
-
-export const INQUIRIES_STORAGE_KEY = "visionary-inquiry-preview";
-
-export function loadInquiries(): InquiryRecord[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const stored = window.localStorage.getItem(INQUIRIES_STORAGE_KEY);
-    if (!stored) return [];
-    const parsed = JSON.parse(stored) as unknown;
-    return Array.isArray(parsed) ? parsed as InquiryRecord[] : [];
-  } catch {
-    return [];
-  }
-}
-
-export function saveInquiries(inquiries: InquiryRecord[]) {
-  window.localStorage.setItem(INQUIRIES_STORAGE_KEY, JSON.stringify(inquiries));
-}

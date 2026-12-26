@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/features/dashboard/dashboard-cache";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { AlertCircle, FileText, Inbox, LoaderCircle, Mail, Paperclip, Plus, RefreshCw, Reply, Search, Send, Star, X } from "lucide-react";
@@ -57,7 +58,7 @@ function EmailComposer({
     setSending(true);
     setError("");
     try {
-      const response = await fetch("/api/email/send", {
+      const response = await dashboardFetch("/api/email/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ to, subject, text, ...(replyReference ? { replyReference } : {}) }),
@@ -87,7 +88,7 @@ function EmailComposer({
   </div>;
 }
 
-export function EmailPage() {
+export function EmailPage({ canSend = false }: { canSend?: boolean }) {
   const [folder, setFolder] = useState<EmailFolder>("inbox");
   const [messages, setMessages] = useState<EmailListItem[]>([]);
   const [selectedUid, setSelectedUid] = useState<number | null>(null);
@@ -107,27 +108,14 @@ export function EmailPage() {
 
   const loadMessages = useCallback(async (targetFolder: EmailFolder, before?: number, append = false) => {
     const requestId = ++listRequestRef.current;
-    let hasCachedMessages = false;
+    const hasCachedMessages = false;
     setListLoading(true);
     setError("");
-    if (!before && !append) {
-      try {
-        const cached = sessionStorage.getItem(`visionary-email-list:${targetFolder}`);
-        if (cached) {
-          const saved = JSON.parse(cached) as ListResult;
-          if (Array.isArray(saved.messages)) {
-            hasCachedMessages = true;
-            setMessages(saved.messages);
-            setHasMore(Boolean(saved.hasMore));
-            setNextCursor(saved.nextCursor ?? null);
-          } else setMessages([]);
-        } else setMessages([]);
-      } catch { setMessages([]); }
-    }
+    if (!before && !append) setMessages([]);
     try {
       const query = new URLSearchParams({ folder: targetFolder });
       if (before) query.set("before", String(before));
-      const response = await fetch(`/api/email/messages?${query}`, { cache: "no-store" });
+      const response = await dashboardFetch(`/api/email/messages?${query}`, { cache: "no-store" });
       if (!response.ok) throw new Error(await readError(response, "Could not load this mailbox folder."));
       const result = await response.json() as ListResult;
       if (requestId !== listRequestRef.current) return;
@@ -135,9 +123,7 @@ export function EmailPage() {
       setMessages((current) => append ? [...current, ...batch] : batch);
       setHasMore(Boolean(result.hasMore));
       setNextCursor(result.nextCursor ?? null);
-      if (!before && !append) {
-        try { sessionStorage.setItem(`visionary-email-list:${targetFolder}`, JSON.stringify({ messages: batch, hasMore: result.hasMore, nextCursor: result.nextCursor })); } catch { /* The mailbox still works when browser storage is unavailable. */ }
-      }
+
     } catch (reason) {
       if (requestId === listRequestRef.current) {
         setError(reason instanceof Error ? reason.message : "Could not load this mailbox folder.");
@@ -160,7 +146,7 @@ export function EmailPage() {
     if (selectedUid === null) return;
     let cancelled = false;
     const query = new URLSearchParams({ folder, uid: String(selectedUid) });
-    void fetch(`/api/email/messages?${query}`, { cache: "no-store" }).then(async (response) => {
+    void dashboardFetch(`/api/email/messages?${query}`, { cache: "no-store" }).then(async (response) => {
       if (!response.ok) throw new Error(await readError(response, "Could not open this email."));
       const result = await response.json() as { message?: EmailMessage; error?: string };
       if (!result.message) throw new Error(result.error ?? "Could not open this email.");
@@ -221,7 +207,7 @@ export function EmailPage() {
   const messagePreviewPanel = detailLoading
     ? <div className="flex min-h-[520px] items-center justify-center text-sm text-slate-500"><LoaderCircle size={16} className="mr-2 animate-spin"/>Loading email…</div>
     : selectedMessage ? <div className="min-w-0 space-y-5">
-        <div className="flex items-start justify-between gap-3"><h2 className="min-w-0 break-words font-heading text-lg font-bold leading-6 text-slate-950">{selectedMessage.subject}</h2><button type="button" onClick={openReply} className="inline-flex h-9 shrink-0 items-center gap-2 rounded-md border border-slate-200 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"><Reply size={14}/>Reply</button></div>
+        <div className="flex items-start justify-between gap-3"><h2 className="min-w-0 break-words font-heading text-lg font-bold leading-6 text-slate-950">{selectedMessage.subject}</h2><button type="button" disabled={!canSend} title={canSend ? "Reply" : "Sending requires administrator permission"} onClick={openReply} className="inline-flex h-9 shrink-0 items-center gap-2 rounded-md border border-slate-200 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"><Reply size={14}/>Reply</button></div>
         <div className="space-y-2 border-b border-slate-100 pb-4 text-xs"><p className="break-words"><span className="font-semibold text-slate-500">From</span><span className="ml-2 text-slate-800">{selectedMessage.from}</span></p><p className="break-words"><span className="font-semibold text-slate-500">To</span><span className="ml-2 text-slate-800">{selectedMessage.to || "inquiries@vnet-it.com"}</span></p><p className="text-slate-400">{formatDate(selectedMessage.date)}</p></div>
         <pre className="max-h-[520px] overflow-auto whitespace-pre-wrap break-words font-sans text-sm leading-6 text-slate-700">{selectedMessage.body}</pre>
         {selectedMessage.attachments.length > 0 && <div className="border-t border-slate-100 pt-4"><p className="mb-2 flex items-center gap-2 text-xs font-bold text-slate-800"><Paperclip size={14}/>Attachments</p><div className="space-y-2">{selectedMessage.attachments.map((attachment) => <a key={attachment.index} href={`/api/email/messages/${selectedMessage.uid}/attachments/${attachment.index}?folder=${folder}`} className="flex min-w-0 items-center justify-between gap-3 rounded-md border border-slate-200 px-3 py-2 text-xs text-slate-700 transition hover:bg-slate-50"><span className="truncate">{attachment.filename}</span><span className="shrink-0 text-slate-400">{Math.max(1, Math.round(attachment.size / 1024))} KB</span></a>)}</div></div>}
@@ -233,14 +219,14 @@ export function EmailPage() {
       icon={<Mail size={18}/>}
       title="Email"
       description="Read and reply to inquiries, and send new emails from your shared mailbox."
-      headerAction={<button type="button" onClick={openComposer} className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white transition hover:bg-primary-hover"><Plus size={15}/>Compose</button>}
+      headerAction={<button type="button" disabled={!canSend} title={canSend ? "Compose" : "Sending requires administrator permission"} onClick={openComposer} className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white transition hover:bg-primary-hover"><Plus size={15}/>Compose</button>}
       leftPanel={messagePreviewPanel}
       rightPanel={messageListPanel}
       rightPanelLabel="Mailbox message list"
       rightPanelClassName="flex flex-col"
       rightPanelBreakpoint="xl"
     />
-    <p className="rounded-md border border-slate-200 bg-white px-4 py-3 text-[11px] leading-5 text-slate-500">Mailbox: inquiries@vnet-it.com · The shared mailbox is available to administrators only.</p>
+    <p className="rounded-md border border-slate-200 bg-white px-4 py-3 text-[11px] leading-5 text-slate-500">Mailbox: inquiries@vnet-it.com · Shared mailbox access is available to workspace staff.</p>
     {composerOpen && <EmailComposer initialTo={composerSeed.to} initialSubject={composerSeed.subject} initialText={composerSeed.text} replyReference={replyReference} onClose={() => setComposerOpen(false)} onSent={emailSent}/>}
   </div>;
 }

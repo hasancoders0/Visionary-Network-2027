@@ -84,7 +84,6 @@ export function PlatformShowcase() {
             title="The platforms behind the work."
             description="We choose tools to fit the website, application, search, and marketing goals of each project."
           />
-          <p className="shrink-0 text-sm font-semibold text-slate-500">40 platforms and tools</p>
         </div>
 
         <div className="mt-7 divide-y divide-border border-y border-border">
@@ -95,18 +94,16 @@ export function PlatformShowcase() {
                 <p className="mt-1 text-xs leading-5 text-foreground-muted">{group.description}</p>
               </div>
 
-              <ul className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+              <ul className="grid grid-cols-2 gap-x-3 gap-y-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
                 {group.platforms.map(([name, file]) => (
-                  <li key={file} className="group flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 text-center transition-transform duration-300 hover:-translate-y-0.5">
+                  <li key={file} className="group flex min-h-10 min-w-0 items-center justify-center transition-transform duration-200 hover:-translate-y-0.5">
                     <Image
                       src={`/platforms/${encodeURIComponent(file)}`}
-                      alt=""
-                      aria-hidden="true"
+                      alt={name}
                       width={170}
                       height={51}
-                      className="h-7 w-auto max-w-[132px] object-contain transition-transform duration-300 group-hover:scale-105"
+                      className="h-7 w-auto max-w-[144px] object-contain transition-transform duration-200 group-hover:scale-[1.03]"
                     />
-                    <span className="max-w-full truncate text-[10px] leading-4 text-slate-500">{name}</span>
                   </li>
                 ))}
               </ul>

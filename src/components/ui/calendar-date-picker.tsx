@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useSystemPreferences } from "@/components/settings/system-preferences";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 
 type CalendarDatePickerProps = {
@@ -26,13 +27,14 @@ function parseDate(value: string) {
   return date.getFullYear() === Number(match[1]) && date.getMonth() === Number(match[2]) - 1 && date.getDate() === Number(match[3]) ? date : null;
 }
 
-function formatDate(value: string) {
-  const date = parseDate(value);
-  return date ? new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }).format(date) : "";
+function formatDate(value: string, format: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  return match && parseDate(value) ? format.replace("YYYY", match[1]).replace("MM", match[2]).replace("DD", match[3]) : "";
 }
 
 export function CalendarDatePicker({ value, onChange, min, required = false, className = "h-11 w-full rounded-md border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-4 focus:ring-primary/10", placeholder = "dd-Mmm-yyyy", ariaLabel = "Choose date", openOnMount = false, popoverPlacement = "bottom" }: CalendarDatePickerProps) {
-  const [open, setOpen] = useState(false);
+  const { dateFormat } = useSystemPreferences();
+  const [open, setOpen] = useState(openOnMount);
   const selectedDate = parseDate(value);
   const [visibleMonth, setVisibleMonth] = useState(() => {
     const initial = selectedDate ?? new Date();
@@ -40,12 +42,8 @@ export function CalendarDatePicker({ value, onChange, min, required = false, cla
   });
   const rootRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!openOnMount) return;
-    setOpen(true);
-  }, [openOnMount]);
 
-  useEffect(() => {
+useEffect(() => {
     if (!open) return;
     function onPointerDown(event: MouseEvent) {
       if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setOpen(false);
@@ -90,8 +88,8 @@ export function CalendarDatePicker({ value, onChange, min, required = false, cla
       type="text"
       readOnly
       required={required}
-      value={formatDate(value)}
-      placeholder={placeholder}
+      value={formatDate(value, dateFormat)}
+      placeholder={placeholder === "dd-Mmm-yyyy" ? dateFormat : placeholder}
       aria-label={ariaLabel}
       aria-haspopup="dialog"
       aria-expanded={open}

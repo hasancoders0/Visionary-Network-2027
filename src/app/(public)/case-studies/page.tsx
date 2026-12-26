@@ -1,17 +1,13 @@
-import { BriefcaseBusiness } from "lucide-react";
-import { CollectionPage } from "@/components/public/public-content-pages";
+import { publicMetadata } from "@/lib/seo/public-seo";
+import { Suspense } from "react";
+import { PublicContentHero } from "@/components/public/public-content-pages";
+import { CollectionSkeleton, PublishedCaseStudies } from "@/components/public/cms-public-content";
 
-export const metadata = { title: "Case Studies" };
+export async function generateMetadata() { return publicMetadata({ path: "/case-studies", title: "Case Studies", description: "Explore approved client case studies and see our digital work." }); }
 
 export default function CaseStudiesPage() {
-  return <CollectionPage
-    eyebrow="Selected work"
-    title="Real challenges. Useful digital outcomes."
-    description="Explore how we help businesses make progress through websites, applications, search, and digital marketing."
-    emptyTitle="Case studies are on the way."
-    emptyDescription="We’ll publish approved project stories here with the challenge, our approach, the work delivered, and outcomes the client has agreed to share."
-    icon={BriefcaseBusiness}
-    linkHref="/project-request"
-    linkLabel="Discuss a project like yours"
-  />;
+  return <main>
+    <PublicContentHero eyebrow="Selected work" title="Work shaped around real business needs." description="A look at project stories our clients have approved for public sharing, including the work delivered and the context behind it." />
+    <Suspense fallback={<section className="mx-auto max-w-7xl px-5 py-12 sm:px-8 lg:px-10"><CollectionSkeleton count={2} /></section>}><PublishedCaseStudies /></Suspense>
+  </main>;
 }

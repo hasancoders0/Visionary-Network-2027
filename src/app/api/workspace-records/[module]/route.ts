@@ -1,4 +1,8 @@
+import { hasContactDuplicate } from "@/features/leads/duplicates";
+import { billingTermsSchema } from "@/features/billing/types";
 import { NextResponse } from "next/server";
+import sanitizeHtml from "sanitize-html";
+import { clearPendingOpportunityFollowUps, processDueReopens } from "@/features/opportunities/lifecycle";
 import { getAuthenticatedUser } from "@/features/authentication/server-session";
 import { getPrismaClient } from "@/lib/database/prisma";
 import type { WorkspaceModule, WorkspaceRecord } from "@/features/dashboard/workspace-preview-store";
@@ -43,6 +47,9 @@ export async function GET(request: Request, context: RouteContext) {
     if (!user) return extensionCorsJson(request, { error: "Please sign in to view workspace records." }, { status: 401, headers: { "Cache-Control": "no-store" } });
     const { module } = await context.params;
     if (!supportedModules.includes(module as WorkspaceModule)) return extensionCorsJson(request, { error: "This workspace list is not available." }, { status: 404 });
+    if (module === "invoices") return extensionCorsJson(request, { error: "Use the admin billing workspace." }, { status: 403 });
+    if (module === "opportunities" && user.role !== "ADMIN" && user.role !== "SALESPERSON") return extensionCorsJson(request, { error: "Access denied." }, { status: 403 });
+    if (module === "opportunities") await processDueReopens(user.role === "ADMIN" ? undefined : user.id);
     const prisma = getPrismaClient();
     let records: WorkspaceRecord[] = [];
 
@@ -50,25 +57,35 @@ export async function GET(request: Request, context: RouteContext) {
       const clientProfile = user.role === "CLIENT" ? await prisma.clientProfile.findUnique({ where: { userId: user.id }, select: { id: true } }) : null;
       const forExtension = new URL(request.url).searchParams.get("forExtension") === "true";
       const assignedToAdmin = { OR: [{ assignments: { some: { userId: user.id, endedAt: null } } }, { AND: [{ teamMemberIds: { has: user.id } }, { assignments: { none: {} } }] }] };
-      const where = user.role === "ADMIN" ? forExtension ? assignedToAdmin : {} : user.role === "CLIENT" ? { clientId: clientProfile?.id ?? EMPTY_ID } : user.role === "EMPLOYEE" ? { OR: [{ teamMemberIds: { has: user.id } }, { assignments: { some: { userId: user.id } } }] } : { OR: [{ createdById: user.id }, { teamMemberIds: { has: user.id } }, { assignments: { some: { userId: user.id } } }] };
+      const scope = new URL(request.url).searchParams.get("scope");
+      const assigned = assignedToAdmin;
+      const won = { OR: [{ opportunity: { is: { ownerId: user.id, stage: "CLOSED_WON" as const } } }, { opportunity: { is: { stage: "CLOSED_WON" as const, lead: { is: { ownerId: user.id } } } } }, { opportunity: null, client: { leadsConverted: { some: { ownerId: user.id } } } }] };
+      const where = user.role === "ADMIN" ? scope === "won" ? won : forExtension ? assigned : {} : user.role === "CLIENT" ? { clientId: clientProfile?.id ?? EMPTY_ID } : user.role === "SALESPERSON" && scope === "won" ? won : assigned;
       const projects = await prisma.project.findMany({ where, include: { client: { select: { fullName: true, email: true, companyName: true, registrationStatus: true } }, service: { select: { title: true } }, assignments: { select: { userId: true, endedAt: true } } }, orderBy: { updatedAt: "desc" } });
       const memberIds = [...new Set(projects.flatMap((project) => project.assignments.length ? project.assignments.filter((assignment) => !assignment.endedAt).map((assignment) => assignment.userId) : project.teamMemberIds))];
       const members = memberIds.length ? await prisma.user.findMany({ where: { id: { in: memberIds } }, select: { id: true, email: true, role: true, adminProfile: { select: { name: true, title: true } }, employeeProfile: { select: { name: true, title: true } }, salespersonProfile: { select: { name: true, title: true } } } }) : [];
       const memberById = new Map(members.map((member) => [member.id, { id: member.id, email: member.email, role: member.role, name: member.adminProfile?.name ?? member.employeeProfile?.name ?? member.salespersonProfile?.name ?? null, title: member.adminProfile?.title ?? member.employeeProfile?.title ?? member.salespersonProfile?.title ?? null }]));
       records = projects.map((project) => {
         const currentMemberIds = project.assignments.length ? [...new Set(project.assignments.filter((assignment) => !assignment.endedAt).map((assignment) => assignment.userId))] : project.teamMemberIds;
-        return projectRecord({ ...project, team: currentMemberIds.flatMap((id) => { const member = memberById.get(id); return member ? [member] : []; }) }, user.role === "ADMIN", user.role === "ADMIN" || user.role === "CLIENT");
+        const record = projectRecord({ ...project, team: currentMemberIds.flatMap((id) => { const member = memberById.get(id); return member ? [member] : []; }) }, user.role === "ADMIN", user.role === "ADMIN" || user.role === "CLIENT");
+        const terms = billingTermsSchema.safeParse(project.billingTerms);
+        if ((user.role === "ADMIN" || user.role === "CLIENT") && terms.success) {
+          if (terms.data.billingType) record.data.billingType = terms.data.billingType;
+          record.data.billingTerms = JSON.stringify(terms.data);
+        }
+        record.data.canWork = String(user.role === "ADMIN" || currentMemberIds.includes(user.id)); return record;
       });
     } else if (module === "tasks") {
       const clientProfile = user.role === "CLIENT" ? await prisma.clientProfile.findUnique({ where: { userId: user.id }, select: { id: true } }) : null;
-      const where = user.role === "ADMIN" ? {} : user.role === "CLIENT" ? { OR: [{ assigneeClientId: clientProfile?.id ?? EMPTY_ID }, { project: { clientId: clientProfile?.id ?? EMPTY_ID } }] } : user.role === "EMPLOYEE" || user.role === "SALESPERSON" ? { OR: [{ assigneeUserId: user.id }, { assignments: { some: { userId: user.id } } }] } : { createdById: user.id };
+      const personal = new URL(request.url).searchParams.get("personal") === "1";
+      const where = personal ? { OR: [{ assigneeUserId: user.id }, { assignments: { some: { userId: user.id } } }] } : user.role === "ADMIN" ? {} : user.role === "CLIENT" ? { OR: [{ assigneeClientId: clientProfile?.id ?? EMPTY_ID }, { project: { clientId: clientProfile?.id ?? EMPTY_ID } }] } : user.role === "EMPLOYEE" || user.role === "SALESPERSON" ? { OR: [{ assigneeUserId: user.id }, { assignments: { some: { userId: user.id } } }] } : { createdById: user.id };
       const tasks = await prisma.task.findMany({ where, include: { createdBy: { select: { email: true } }, project: { select: { id: true, projectNumber: true, name: true, client: { select: { email: true } } } }, assigneeUser: { select: profileNameSelect }, assigneeClient: { select: { email: true, fullName: true } }, assignments: { include: { user: { select: profileNameSelect } } } }, orderBy: { createdAt: "desc" } });
       records = tasks.map(taskRecord);
     } else if (module === "todo") {
       const todos = await prisma.todo.findMany({ where: { ownerId: user.id }, orderBy: [{ status: "asc" }, { dueDate: "asc" }, { createdAt: "desc" }] });
       records = todos.map((todo) => ({ id: todo.id, title: todo.title, status: titleCase(todo.status), createdAt: todo.createdAt.toISOString(), ownerEmail: user.email ?? undefined, data: { status: titleCase(todo.status), priority: titleCase(todo.priority), dueDate: dateValue(todo.dueDate), dueAt: todo.dueDate ? "pick-date" : "none", reminder: todo.reminderAt?.toISOString() ?? "", remindMe: todo.reminderAt ? "pick-date-time" : "none", repeat: "none", notes: todo.notes ?? "" } }));
     } else if (module === "leads") {
-      const leads = await prisma.lead.findMany({ where: user.role === "ADMIN" ? {} : { ownerId: user.id }, include: { owner: { select: profileNameSelect } }, orderBy: { createdAt: "desc" } });
+      const leads = await prisma.lead.findMany({ where: { convertedClientId: null, ...(user.role === "ADMIN" ? {} : { ownerId: user.id }) }, include: { owner: { select: profileNameSelect } }, orderBy: { createdAt: "desc" } });
       records = leads.map((lead) => ({ id: lead.id, title: lead.contactName, status: titleCase(lead.status), createdAt: lead.createdAt.toISOString(), ownerEmail: lead.owner.email ?? undefined, data: { status: titleCase(lead.status), company: lead.companyName ?? "", email: lead.email ?? "", phone: lead.phone ?? "", location: lead.location ?? "", source: lead.source ?? "", notes: lead.notesHtml ?? "", owner: userName(lead.owner) } }));
     } else if (module === "opportunities") {
       const opportunities = await prisma.opportunity.findMany({ where: user.role === "ADMIN" ? {} : { ownerId: user.id }, include: { lead: { select: { contactName: true, companyName: true, email: true, phone: true } }, client: { select: { fullName: true, companyName: true, email: true, phone: true } }, service: { select: { title: true } }, owner: { select: profileNameSelect } }, orderBy: { updatedAt: "desc" } });
@@ -78,7 +95,7 @@ export async function GET(request: Request, context: RouteContext) {
       });
     }
 
-    return extensionCorsJson(request, { records }, { headers: { "Cache-Control": "no-store" } });
+    return extensionCorsJson(request, { records, ...(module === "todo" ? { viewerEmail: user.email } : {}) }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("[workspace-records] Could not load database records:", error);
     return extensionCorsJson(request, { error: "Could not load records from the database. Check the database connection and run the seed command if this is a new test database." }, { status: 503, headers: { "Cache-Control": "no-store" } });
@@ -88,11 +105,68 @@ export async function GET(request: Request, context: RouteContext) {
 const taskLabels = ["Accessibility", "Bugs", "Documentation", "Duplicate", "Enhancement", "Help wanted", "Invalid", "Question", "wontfix"];
 const taskPriorities = { Low: "LOW", Normal: "NORMAL", High: "HIGH", Urgent: "URGENT" } as const;
 
+export async function DELETE(request: Request, context: RouteContext) {
+  try {
+    const user = await getAuthenticatedUser(request);
+    if (!user) return NextResponse.json({ error: "Please sign in to remove this todo." }, { status: 401 });
+    const { module } = await context.params;
+    if (module === "leads") {
+      if (user.role !== "ADMIN" && user.role !== "SALESPERSON") return NextResponse.json({ error: "You cannot remove leads." }, { status: 403 });
+      const body = await request.json().catch(() => null) as { id?: unknown } | null;
+      if (typeof body?.id !== "string" || !body.id) return NextResponse.json({ error: "A lead ID is required." }, { status: 400 });
+      const prisma = getPrismaClient();
+      const lead = await prisma.lead.findUnique({ where: { id: body.id }, select: { ownerId: true, _count: { select: { opportunities: true, followUps: true } } } });
+      if (!lead || (user.role !== "ADMIN" && lead.ownerId !== user.id)) return NextResponse.json({ error: "Lead not found or access denied." }, { status: 404 });
+      if (lead._count.opportunities || lead._count.followUps) return NextResponse.json({ error: "This lead has linked opportunities or follow-ups. Resolve those links before removing it." }, { status: 409 });
+      await prisma.lead.delete({ where: { id: body.id } });
+      return NextResponse.json({ ok: true });
+    }
+    if (module !== "todo") return NextResponse.json({ error: "This record cannot be removed here." }, { status: 404 });
+    const body = await request.json().catch(() => null) as { id?: unknown } | null;
+    if (typeof body?.id !== "string" || !body.id) return NextResponse.json({ error: "A todo ID is required." }, { status: 400 });
+    const removed = await getPrismaClient().todo.deleteMany({ where: { id: body.id, ownerId: user.id } });
+    if (!removed.count) return NextResponse.json({ error: "Todo not found in your personal list." }, { status: 404 });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("[workspace-records] Could not remove todo:", error);
+    return NextResponse.json({ error: "Could not remove this todo. Please try again." }, { status: 503 });
+  }
+}
+
 export async function POST(request: Request, context: RouteContext) {
   try {
     const user = await getAuthenticatedUser();
     if (!user) return NextResponse.json({ error: "Please sign in to create a task." }, { status: 401 });
     const { module } = await context.params;
+    if (module === "leads") {
+      if (user.role !== "ADMIN" && user.role !== "SALESPERSON") return NextResponse.json({ error: "You cannot create leads." }, { status: 403 });
+      const body = await request.json() as { contactName?: unknown; companyName?: unknown; email?: unknown; phone?: unknown; location?: unknown; source?: unknown; notesHtml?: unknown };
+      const clean = (value: unknown) => typeof value === "string" ? value.trim() : "";
+      const contactName = clean(body.contactName), email = clean(body.email).toLowerCase(), phone = clean(body.phone), source = clean(body.source);
+      if (!contactName || (!email && !phone) || !source || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return NextResponse.json({ error: "Add a contact name, valid email or phone, and source." }, { status: 400 });
+      const lead = await getPrismaClient().$transaction(async (tx) => {
+        if (await hasContactDuplicate(tx, email, phone)) return null;
+        return tx.lead.create({ data: { ownerId: user.id, contactName, email: email || null, phone: phone || null, companyName: clean(body.companyName) || null, location: clean(body.location) || null, source, notesHtml: clean(body.notesHtml) || null }, select: { id: true } });
+      });
+      if (!lead) return NextResponse.json({ error: "A lead or client already uses this email or phone number." }, { status: 409 });
+      return NextResponse.json({ id: lead.id }, { status: 201 });
+    }
+    if (module === "todo") {
+      const body = await request.json() as { title?: unknown; priority?: unknown; dueDate?: unknown; reminder?: unknown; notes?: unknown };
+      const title = typeof body.title === "string" ? body.title.trim() : "";
+      const priorities = { Low: "LOW", Normal: "NORMAL", High: "HIGH" } as const;
+      const priority = typeof body.priority === "string" && body.priority in priorities ? priorities[body.priority as keyof typeof priorities] : null;
+      const due = typeof body.dueDate === "string" ? body.dueDate : "";
+      const reminder = typeof body.reminder === "string" ? body.reminder : "";
+      const notes = typeof body.notes === "string" ? body.notes : "";
+      const dueDate = due ? new Date(`${due}T00:00:00.000Z`) : null;
+      const reminderAt = reminder ? new Date(reminder) : null;
+      if (!title || title.length > 180 || !priority || (due && (!/^\d{4}-\d{2}-\d{2}$/.test(due) || !dueDate || Number.isNaN(dueDate.getTime()))) || (reminderAt && Number.isNaN(reminderAt.getTime())) || notes.length > 20_000) {
+        return NextResponse.json({ error: "Add a title and valid todo details." }, { status: 400 });
+      }
+      const todo = await getPrismaClient().todo.create({ data: { ownerId: user.id, title, priority, dueDate, reminderAt, notes: notes || null }, select: { id: true } });
+      return NextResponse.json({ id: todo.id }, { status: 201 });
+    }
     if (module !== "tasks") return NextResponse.json({ error: "Tasks are the only records that can be created here." }, { status: 404 });
 
     const body = await request.json() as { title?: unknown; descriptionHtml?: unknown; projectId?: unknown; assigneeEmails?: unknown; priority?: unknown; labels?: unknown };
@@ -131,7 +205,7 @@ export async function POST(request: Request, context: RouteContext) {
         data: { title, descriptionHtml: descriptionHtml || null, projectId, projectTaskNumber: sequence.taskCounter, createdById: user.id, assigneeUserId: assignedIds[0], priority: priority as "LOW" | "NORMAL" | "HIGH" | "URGENT", labels, assignments: { create: assignedIds.map((userId) => ({ userId })) } },
         include: { createdBy: { select: { email: true } }, project: { select: { id: true, projectNumber: true, name: true, client: { select: { email: true } } } }, assigneeUser: { select: profileNameSelect }, assigneeClient: { select: { email: true, fullName: true } }, assignments: { include: { user: { select: profileNameSelect } } } },
       });
-    });
+    }, { maxWait: 15000, timeout: 30000 });
     return NextResponse.json({ record: taskRecord(task) }, { status: 201 });
   } catch (error) {
     console.error("[workspace-records] Could not create task:", error);
@@ -236,8 +310,27 @@ export async function PATCH(request: Request, context: RouteContext) {
     const user = await getAuthenticatedUser();
     if (!user) return NextResponse.json({ error: "Please sign in to update a record." }, { status: 401 });
     const { module } = await context.params;
-    const body = await request.json() as { action?: unknown; id?: unknown; status?: unknown; contactName?: unknown; companyName?: unknown; email?: unknown; phone?: unknown; location?: unknown; source?: unknown; notesHtml?: unknown };
+    if (module === "opportunities" && user.role !== "ADMIN" && user.role !== "SALESPERSON") return NextResponse.json({ error: "Access denied." }, { status: 403 });
+    const body = await request.json() as { action?: unknown; id?: unknown; status?: unknown; priority?: unknown; note?: unknown; contactName?: unknown; companyName?: unknown; email?: unknown; phone?: unknown; location?: unknown; source?: unknown; notesHtml?: unknown };
     const id = typeof body.id === "string" ? body.id : "";
+    if (module === "tasks" && body.action === "inline") {
+      const nextStatus = typeof body.status === "string" && Object.hasOwn(statusValues.tasks, body.status) ? statusValues.tasks[body.status] : undefined;
+      const nextPriority = typeof body.priority === "string" && Object.hasOwn(taskPriorities, body.priority) ? taskPriorities[body.priority as keyof typeof taskPriorities] : undefined;
+      if (!id || (body.status !== undefined && (!nextStatus || nextStatus === "DUPLICATE")) || (body.priority !== undefined && !nextPriority) || (!nextStatus && !nextPriority)) {
+        return NextResponse.json({ error: "Choose a valid status or priority. Duplicate tasks require the edit page." }, { status: 400 });
+      }
+      const prisma = getPrismaClient();
+      const task = await prisma.task.findUnique({ where: { id }, select: { createdById: true, assigneeUserId: true, assignments: { select: { userId: true } }, project: { select: { clientId: true } } } });
+      if (!task) return NextResponse.json({ error: "Task not found." }, { status: 404 });
+      const profile = user.role === "CLIENT" ? await prisma.clientProfile.findUnique({ where: { userId: user.id }, select: { id: true } }) : null;
+      const permitted = user.role === "ADMIN" || ((user.role === "EMPLOYEE" || user.role === "SALESPERSON") && (task.assigneeUserId === user.id || task.assignments.some((assignment) => assignment.userId === user.id))) || Boolean(profile && task.project?.clientId === profile.id && task.createdById === user.id);
+      if (!permitted) return NextResponse.json({ error: "You do not have access to update this task." }, { status: 403 });
+      await prisma.task.update({ where: { id }, data: {
+        ...(nextStatus ? { status: nextStatus as "BACKLOG" | "TODO" | "IN_PROGRESS" | "IN_REVIEW" | "DONE" | "NOT_PLANNED", duplicateOfTaskId: null } : {}),
+        ...(nextPriority ? { priority: nextPriority as "LOW" | "NORMAL" | "HIGH" | "URGENT" } : {}),
+      } });
+      return NextResponse.json({ ok: true });
+    }
     if (module === "leads" && body.action === "edit") {
       const contactName = typeof body.contactName === "string" ? body.contactName.trim() : "";
       const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
@@ -247,7 +340,9 @@ export async function PATCH(request: Request, context: RouteContext) {
       const lead = await prisma.lead.findUnique({ where: { id }, select: { ownerId: true } });
       if (!lead) return NextResponse.json({ error: "This lead could not be found." }, { status: 404 });
       if (user.role !== "ADMIN" && lead.ownerId !== user.id) return NextResponse.json({ error: "You do not have access to edit this lead." }, { status: 403 });
-      await prisma.lead.update({ where: { id }, data: {
+      const updated = await prisma.$transaction(async (tx) => {
+      if (await hasContactDuplicate(tx, email, phone, id)) return false;
+      await tx.lead.update({ where: { id }, data: {
         contactName,
         companyName: typeof body.companyName === "string" && body.companyName.trim() ? body.companyName.trim() : null,
         email: email || null,
@@ -256,6 +351,9 @@ export async function PATCH(request: Request, context: RouteContext) {
         source: typeof body.source === "string" && body.source.trim() ? body.source.trim() : null,
         notesHtml: typeof body.notesHtml === "string" ? body.notesHtml : null,
       } });
+      return true;
+      });
+      if (!updated) return NextResponse.json({ error: "A lead or client already uses this email or phone number." }, { status: 409 });
       return NextResponse.json({ ok: true });
     }
     const status = typeof body.status === "string" ? statusValues[module]?.[body.status] : undefined;
@@ -265,7 +363,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     if (module === "projects") {
       if (user.role !== "ADMIN") return NextResponse.json({ error: "Only an administrator can change project status." }, { status: 403 });
       const current = await prisma.project.findUnique({ where: { id }, select: { status: true, completedAt: true } });
-      if (!current) return NextResponse.json({ error: "This project could not be found." }, { status: 404 });
+      if (!current) return NextResponse.json({ error: "This project could not be found." }, { status: 404 }); if (current.status === "IN_REVIEW") return NextResponse.json({ error: "Review and approve this project with its team and dates first." }, { status: 409 });
       const nextStatus = status as "PLANNING" | "IN_PROGRESS" | "REVISIONS" | "ON_HOLD" | "COMPLETED" | "CANCELLED";
       const completedAt = nextStatus === "COMPLETED" ? current.status === "COMPLETED" ? current.completedAt ?? new Date() : new Date() : null;
       await prisma.project.update({ where: { id }, data: { status: nextStatus, completedAt } });
@@ -288,49 +386,16 @@ export async function PATCH(request: Request, context: RouteContext) {
       const opportunity = await prisma.opportunity.findUnique({ where: { id }, include: { lead: true, client: true } });
       if (!opportunity || (user.role !== "ADMIN" && opportunity.ownerId !== user.id)) return NextResponse.json({ error: "You do not have access to update this opportunity." }, { status: 403 });
       const nextStage = status as "DISCOVERY" | "PROPOSAL_SENT" | "NEGOTIATION" | "CLOSED_WON" | "CLOSED_LOST";
-      if (nextStage === "CLOSED_WON" && !opportunity.leadId && !opportunity.clientId) {
-        return NextResponse.json({ error: "Link this opportunity to a lead or client before marking it won." }, { status: 409 });
-      }
-      if (nextStage !== "CLOSED_WON") {
-        await prisma.opportunity.update({ where: { id }, data: { stage: nextStage } });
-      } else if (opportunity.clientId) {
-        await prisma.opportunity.update({ where: { id }, data: { stage: nextStage, contactNameSnapshot: null, companySnapshot: null, contactEmailSnapshot: null, contactPhoneSnapshot: null } });
-      } else if (!opportunity.lead) {
-        return NextResponse.json({ error: "The linked lead could not be found. Refresh the opportunity and try again." }, { status: 409 });
-      } else {
-        // Convert within one transaction so the lead cannot be deleted unless all its
-        // opportunities and follow-ups have first been connected to the canonical client.
-        await prisma.$transaction(async (tx) => {
-          const lead = await tx.lead.findUnique({ where: { id: opportunity.leadId! } });
-          if (!lead) throw new Error("The lead linked to this opportunity no longer exists.");
-          const normalizedEmail = lead.email?.trim().toLowerCase() || null;
-          let client = normalizedEmail ? await tx.clientProfile.findUnique({ where: { email: normalizedEmail } }) : null;
-          if (!client) {
-            client = await tx.clientProfile.create({ data: {
-              fullName: lead.contactName,
-              email: normalizedEmail,
-              companyName: lead.companyName,
-              phone: lead.phone,
-              location: lead.location,
-              source: lead.source,
-              registrationStatus: "UNREGISTERED",
-            } });
-          } else {
-            // Keep any established client details; fill only fields the profile lacks.
-            client = await tx.clientProfile.update({ where: { id: client.id }, data: {
-              fullName: client.fullName || lead.contactName,
-              companyName: client.companyName ?? lead.companyName,
-              phone: client.phone ?? lead.phone,
-              location: client.location ?? lead.location,
-              source: client.source ?? lead.source,
-            } });
-          }
-          await tx.opportunity.updateMany({ where: { leadId: lead.id }, data: { leadId: null, clientId: client.id, contactNameSnapshot: null, companySnapshot: null, contactEmailSnapshot: null, contactPhoneSnapshot: null } });
-          await tx.followUp.updateMany({ where: { leadId: lead.id }, data: { leadId: null, contactClientId: client.id } });
-          await tx.opportunity.update({ where: { id }, data: { stage: nextStage } });
-          await tx.lead.delete({ where: { id: lead.id } });
-        });
-      }
+      if (nextStage === "CLOSED_WON") return NextResponse.json({ error: "Submit a project request with a deal note to mark this opportunity won." }, { status: 409 });
+      if (opportunity.stage === "CLOSED_WON") return NextResponse.json({ error: "A won opportunity cannot be reopened here." }, { status: 409 });
+      if (opportunity.stage === "CLOSED_LOST") return NextResponse.json({ error: "Use the reopen action to schedule new follow-ups." }, { status: 409 });
+      const note = typeof body.note === "string" ? body.note.trim() : "";
+      if (!note || note.length > 5000) return NextResponse.json({ error: "Add a status note." }, { status: 400 });
+      const safe = sanitizeHtml(note, { allowedTags: [], allowedAttributes: {} });
+      await prisma.$transaction(async (tx) => {
+        await tx.opportunity.update({ where: { id }, data: { stage: nextStage, notesHtml: [opportunity.notesHtml, "<p>" + status + ": " + safe + "</p>"].filter(Boolean).join("") } });
+        if (nextStage === "CLOSED_LOST") await clearPendingOpportunityFollowUps(tx, id);
+      });
     } else {
       return NextResponse.json({ error: "This record cannot be updated here." }, { status: 404 });
     }

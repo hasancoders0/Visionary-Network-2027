@@ -1,5 +1,6 @@
 "use client";
 
+import type { SiteSettingsView } from "@/lib/site/settings";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -14,7 +15,7 @@ const links = [
   { href: "/blogs", label: "Insights" },
 ];
 
-export function SiteHeader() {
+export function SiteHeader({ settings }: { settings: SiteSettingsView }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -40,10 +41,10 @@ export function SiteHeader() {
 
   return (
     <>
-    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 shadow-[0_8px_24px_-24px_rgba(15,23,42,.55)] backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 shadow-[0_8px_24px_-24px_rgba(15,23,42,.55)] backdrop-blur-xl">
       <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-5 sm:px-8 lg:px-10">
-        <Link href="/" aria-label="Visionary Network home" className="shrink-0">
-          <Image src="/assets/logo.svg" alt="Visionary Network" width={850} height={270} priority className="h-11 w-auto sm:h-12" />
+        <Link href="/" aria-label={settings.siteTitle + " home"} className="shrink-0">
+          <Image src={settings.logoUrl} unoptimized alt={settings.siteTitle} width={850} height={270} priority className="h-11 w-auto sm:h-12" />
         </Link>
 
         <nav aria-label="Main navigation" className="hidden h-full items-center gap-1 md:flex">
@@ -98,8 +99,8 @@ export function SiteHeader() {
           className={"absolute inset-y-0 right-0 flex w-[min(24rem,92vw)] flex-col border-l border-border bg-white shadow-2xl transition-transform duration-300 ease-out motion-reduce:transition-none " + (menuOpen ? "translate-x-0" : "translate-x-full")}
         >
           <div className="flex h-[76px] items-center justify-between border-b border-border px-5">
-            <Link href="/" onClick={closeMenu} aria-label="Visionary Network home">
-              <Image src="/assets/logo.svg" alt="Visionary Network" width={850} height={270} className="h-10 w-auto" />
+            <Link href="/" onClick={closeMenu} aria-label={settings.siteTitle + " home"}>
+              <Image src={settings.logoUrl} unoptimized alt={settings.siteTitle} width={850} height={270} className="h-10 w-auto" />
             </Link>
             <button ref={closeRef} type="button" onClick={closeMenu} aria-label="Close navigation" className="inline-flex size-10 items-center justify-center rounded-lg border border-border text-slate-600 hover:bg-slate-50">
               <X size={19} />

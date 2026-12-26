@@ -34,8 +34,9 @@ function toEditableSlug(value: string) {
 export function CmsRecordEditorForm({ kind, initialContentType }: Props) {
   const settings = config[kind];
   const [title, setTitle] = useState("");
-  const [slug, setSlug] = useState("");
+  const [customSlug, setSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
+  const slug = slugEdited ? customSlug : toSlug(title);
   const [summary, setSummary] = useState("");
   const [description, setDescription] = useState("");
   const [fields, setFields] = useState<Record<string, string>>(initialContentType ? { scope: initialContentType } : {});
@@ -56,7 +57,7 @@ export function CmsRecordEditorForm({ kind, initialContentType }: Props) {
   const previewCloseRef = useRef<HTMLButtonElement>(null);
   const previewReturnFocusRef = useRef<HTMLElement | null>(null);
 
-  useEffect(() => { if (settings.hasSlug && !slugEdited) setSlug(toSlug(title)); }, [settings.hasSlug, slugEdited, title]);
+
   useEffect(() => {
     if (!previewOpen) return;
     const oldOverflow = document.body.style.overflow;
@@ -105,7 +106,7 @@ export function CmsRecordEditorForm({ kind, initialContentType }: Props) {
             {kind === "category" && <label className={`mt-4 block ${labelClass}`}>Category description<textarea value={summary} onChange={(event) => setSummary(event.target.value)} rows={3} className="mt-2 w-full resize-y rounded-md border border-slate-200 px-3.5 py-3 text-sm leading-6 text-slate-800 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10" placeholder="Describe the content this category groups together." /></label>}
           </section>
 
-          {kind !== "category" && <section className="rounded-md border border-border bg-white p-5 shadow-sm sm:p-6"><div className="flex items-center gap-2"><span className="flex size-7 items-center justify-center rounded-md bg-blue-50 text-[10px] font-extrabold text-primary">02</span><h3 className="font-heading text-base font-bold text-slate-900">{kind === "tool" ? "Tool card image" : kind === "service-area" ? "Location image" : kind === "case-study" ? "Project images" : "Product images"}</h3></div><div className="mt-5 space-y-4"><ImageSourceField title={kind === "tool" ? "Tool card image" : `${settings.title} image`} value={cover} name={coverName} onChange={(url, name) => { setCover(url); setCoverName(name); }} recommendations={kind === "product" ? ["Product card image: 1200 × 750 px (8:5)", "Product detail gallery: 1600 × 1200 px (4:3)"] : kind === "tool" ? ["Tools directory card: 1200 × 750 px (8:5)"] : ["Listing card image: 1200 × 750 px (8:5)", "Single page cover: 1600 × 900 px (16:9)"]} />
+          {kind !== "category" && <section className="rounded-md border border-border bg-white p-5 shadow-sm sm:p-6"><div className="flex items-center gap-2"><span className="flex size-7 items-center justify-center rounded-md bg-blue-50 text-[10px] font-extrabold text-primary">02</span><h3 className="font-heading text-base font-bold text-slate-900">{kind === "tool" ? "Tool card image" : kind === "service-area" ? "Location image" : kind === "case-study" ? "Project images" : "Product images"}</h3></div><div className="mt-5 space-y-4"><ImageSourceField allowLibrary title={kind === "tool" ? "Tool card image" : `${settings.title} image`} value={cover} name={coverName} onChange={(url, name) => { setCover(url); setCoverName(name); }} recommendations={kind === "product" ? ["Product card image: 1200 × 750 px (8:5)", "Product detail gallery: 1600 × 1200 px (4:3)"] : kind === "tool" ? ["Tools directory card: 1200 × 750 px (8:5)"] : ["Listing card image: 1200 × 750 px (8:5)", "Single page cover: 1600 × 900 px (16:9)"]} />
               <label className={`block max-w-2xl ${labelClass}`}>Image alt text<input value={coverAlt} onChange={(event) => setCoverAlt(event.target.value)} className={inputClass} placeholder="Describe the image for accessibility" /></label></div>
             {kind !== "tool" && <ImageGalleryField images={gallery} onChange={setGallery} recommendations={kind === "product" ? ["Product detail gallery: 1600 × 1200 px (4:3)"] : ["Supporting images: 1600 × 900 px (16:9)"]} />}
           </section>}
@@ -151,3 +152,4 @@ function FaqPreview({ faqs }: { faqs: Faq[] }) {
   const visible = faqs.filter((faq) => faq.question || faq.answer);
   return <section className="mt-8"><h2 className="font-heading text-xl font-bold text-slate-900">Location FAQs</h2><div className="mt-4 space-y-4">{visible.map((faq) => <div key={faq.id} className="border-b border-slate-100 pb-4"><h3 className="text-sm font-bold text-slate-800">{faq.question}</h3><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">{faq.answer}</p></div>)}{visible.length === 0 && <p className="text-sm text-slate-400">Add location-specific questions and answers.</p>}</div></section>;
 }
+

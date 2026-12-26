@@ -1,4 +1,4 @@
-import { BarChart3, Code2, Globe2, MapPin, Search, type LucideIcon } from "lucide-react";
+import { BarChart3, Code2, Globe2, MapPin, Megaphone, Search, type LucideIcon } from "lucide-react";
 
 export type PublicService = {
   icon: LucideIcon;
@@ -49,5 +49,13 @@ export const publicServices: PublicService[] = [
     description: "Thoughtful campaigns and useful content built around your goals and audience.",
     details: ["Campaign planning", "Landing page and content support", "Performance review and next steps"],
     tone: "sky",
+  },
+  {
+    icon: Megaphone,
+    number: "06",
+    title: "Social Media Marketing",
+    description: "Build a consistent presence and connect with your audience across social channels.",
+    details: ["Social channel planning", "Campaign and content support", "Performance review and next steps"],
+    tone: "blue",
   },
 ];

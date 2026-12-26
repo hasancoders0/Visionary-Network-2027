@@ -1,167 +1,160 @@
 "use client";
+import { dashboardFetch } from "@/features/dashboard/dashboard-cache";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { ArrowLeft, Plus, TrendingUp } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { ArrowLeft, Check, Eye, Pencil, TrendingUp } from "lucide-react";
+import { WorkspacePageLayout } from "@/components/layouts/workspace-page-layout";
 import { RichContentEditor, sanitizeRichHtml } from "@/components/cms/rich-content-editor";
-import { OpportunityContactPicker } from "@/components/opportunities/opportunity-contact-picker";
 import { OpportunityFollowUpFields } from "@/components/opportunities/opportunity-follow-up-fields";
-import { publicServices } from "@/data/public-services";
-import { getPreviewSession, type PreviewSession } from "@/features/authentication/session-preview";
-import { loadClientDirectory } from "@/features/clients/client-preview-store";
-import { loadWorkspaceRecords, saveWorkspaceRecords, type WorkspaceRecord } from "@/features/dashboard/workspace-preview-store";
-import { loadTeamMembers, type TeamMemberRecord } from "@/features/team/team-preview-store";
-import { loadFollowUpRecords, saveFollowUpRecords, type FollowUpPreviewRecord } from "@/features/follow-ups/follow-up-preview-store";
-import { buildOpportunityContacts, createEmptyFollowUpSchedule, opportunityStages } from "@/features/opportunities/opportunity-options";
-import type { OpportunityContact, OpportunityFollowUpSlot } from "@/features/opportunities/opportunity-types";
-import { projectCurrencies } from "@/features/projects/project-options";
+import { defaultFollowUpDates } from "@/features/follow-ups/follow-up-types";
+import { OpportunityDetailStatus } from "@/components/opportunities/opportunity-detail-status";
+import { SelectField } from "@/components/ui/select-field";
+import { HourPicker } from "@/components/ui/hour-picker";
+import { ProjectPageSkeleton } from "@/components/projects/project-page-skeleton";
 
-const inputClass = "mt-2 h-11 w-full rounded-md border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-4 focus:ring-primary/10";
-const labelClass = "block text-xs font-semibold text-slate-700";
+type EditorData = {
+  viewerRole: string; viewerId: string;
+  leads: { id: string; contactName: string; companyName: string | null; email: string | null; phone: string | null }[];
+  clients: { id: string; fullName: string; companyName: string | null; email: string | null; phone: string | null }[];
+  services: { id: string; title: string }[];
+  owners: { id: string; name: string; hour: number }[];
+  opportunity: null | { id: string; projectId: string | null; leadId: string | null; clientId: string | null; serviceId: string | null; serviceTypeSnapshot: string | null; ownerId: string; currency: string; estimatedValue: string; stage: string; notes: string; followUps: { date: string; status: string }[] };
+};
+const field = "mt-2 h-11 w-full rounded-md border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:bg-slate-50";
+const label = "block text-xs font-semibold text-slate-700";
+const primary = "inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white hover:bg-primary-hover disabled:opacity-60";
+const secondary = "inline-flex h-10 items-center justify-center gap-2 rounded-md border border-slate-200 px-4 text-xs font-semibold text-slate-600 hover:bg-slate-50";
 
-function ContactDetails({ contact }: { contact: OpportunityContact }) {
-  return <div className="mt-2 rounded-md border border-slate-100 bg-slate-50 px-3.5 py-3 text-[11px] text-slate-600"><div className="flex flex-wrap items-center gap-2"><span className="font-semibold text-slate-800">{contact.name}</span>{contact.company && <span>· {contact.company}</span>}<span className={`rounded px-2 py-1 font-semibold ${contact.type === "Lead" ? "bg-blue-50 text-blue-700" : "bg-emerald-50 text-emerald-700"}`}>{contact.type}{contact.registrationStatus ? ` · ${contact.registrationStatus}` : ""}</span></div><div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">{contact.email && <a href={`mailto:${contact.email}`} className="hover:text-primary">{contact.email}</a>}{contact.phone && <a href={`tel:${contact.phone}`} className="hover:text-primary">{contact.phone}</a>}</div></div>;
+function sectionTitle(number: string, title: string, description: string) {
+  return <div className="flex items-start gap-3"><span className="border-r border-slate-200 pr-3 font-heading text-lg font-bold text-slate-400">{number}</span><div><h2 className="font-heading text-base font-bold text-slate-900">{title}</h2><p className="mt-1 text-xs text-slate-500">{description}</p></div></div>;
 }
 
-export function OpportunityForm() {
+export function OpportunityForm({ id, mode = "new" }: { id?: string; mode?: "new" | "edit" | "view" }) {
   const router = useRouter();
-  const [session, setSession] = useState<PreviewSession>({ role: "admin", email: "", name: "" });
-  const [sessionReady, setSessionReady] = useState(false);
-  const [leads, setLeads] = useState<WorkspaceRecord[]>([]);
-  const [clients, setClients] = useState<ReturnType<typeof loadClientDirectory>>([]);
-  const [opportunityOwners, setOpportunityOwners] = useState<Pick<TeamMemberRecord, "email" | "name" | "title" | "followUpChannel">[]>([]);
-  const [contactId, setContactId] = useState("");
-  const [serviceType, setServiceType] = useState("");
-  const [currency, setCurrency] = useState<(typeof projectCurrencies)[number]>("USD");
-  const [estimatedValue, setEstimatedValue] = useState("");
-  const [assignedToEmail, setAssignedToEmail] = useState("");
-  const [followUps, setFollowUps] = useState<OpportunityFollowUpSlot[]>(createEmptyFollowUpSchedule);
+  const [data, setData] = useState<EditorData | null>(null);
+  const [contact, setContact] = useState("");
+  const [serviceId, setServiceId] = useState("");
+  const [ownerId, setOwnerId] = useState("");
+  const [currency, setCurrency] = useState("USD");
+  const [value, setValue] = useState("");
   const [notes, setNotes] = useState("");
+  const [followUps, setFollowUps] = useState(defaultFollowUpDates);
+  const [notificationHour, setNotificationHour] = useState<number | null>(null);
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [revisionRequested, setRevisionRequested] = useState(false);
+  const readOnly = mode === "view";
 
   useEffect(() => {
-    const activeSession = getPreviewSession();
-    const activeTeam = loadTeamMembers().filter((member) => member.status === "Active" && !member.removedAt);
-    const owners = activeTeam
-      .filter((member) => member.role === "Salesperson" || (activeSession.role === "admin" && member.role === "Admin" && member.email.toLowerCase() === activeSession.email))
-      .map(({ email, name, title, followUpChannel }) => ({ email, name, title, followUpChannel }));
-    if (activeSession.role === "admin" && activeSession.email && !owners.some((owner) => owner.email.toLowerCase() === activeSession.email)) {
-      owners.unshift({ email: activeSession.email, name: activeSession.name || "Me", title: "Administrator", followUpChannel: "email" });
-    }
-    setSession(activeSession);
-    setLeads(loadWorkspaceRecords("leads"));
-    setClients(loadClientDirectory());
-    setOpportunityOwners(owners);
-    const self = owners.find((owner) => owner.email.toLowerCase() === activeSession.email);
-    setAssignedToEmail(activeSession.role === "salesperson" ? activeSession.email : self?.email ?? owners[0]?.email ?? "");
-    setSessionReady(true);
-  }, []);
+    if (!readOnly || !id || data?.opportunity?.stage !== "CLOSED_WON") return;
+    const controller = new AbortController();
+    void dashboardFetch("/api/project-review?opportunityId=" + encodeURIComponent(id), { signal: controller.signal, cache: "no-store" })
+      .then(async response => response.ok ? await response.json() as { revision: unknown } : null)
+      .then(result => { if (!controller.signal.aborted) setRevisionRequested(Boolean(result?.revision)); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [readOnly, id, data?.opportunity?.stage]);
 
-  const contacts = useMemo(() => buildOpportunityContacts(leads, clients), [leads, clients]);
-  const selectedContact = contacts.find((contact) => contact.id === contactId);
-  const assignedOwner = opportunityOwners.find((member) => member.email.toLowerCase() === assignedToEmail.toLowerCase());
+  useEffect(() => {
+    const controller = new AbortController();
+    void dashboardFetch("/api/opportunity-editor" + (id ? "?id=" + encodeURIComponent(id) + (mode === "view" ? "&view=1" : "") : ""), { signal: controller.signal, cache: "no-store" })
+      .then(async (response) => {
+        const result = await response.json() as EditorData & { error?: string };
+        if (!response.ok) throw new Error(result.error || "Could not load opportunity.");
+        if (controller.signal.aborted) return;
+        const item = result.opportunity;
+        setContact(item?.leadId ? "lead:" + item.leadId : item?.clientId ? "client:" + item.clientId : "");
+        setServiceId(item?.serviceId ?? "");
+        setOwnerId(item?.ownerId ?? result.viewerId);
+        setCurrency(item?.currency ?? "USD");
+        setValue(item?.estimatedValue ?? "");
+        setNotes(item?.notes ?? "");
+        setData(result);
+      }).catch((reason: unknown) => {
+        if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Could not load opportunity.");
+      });
+    return () => controller.abort();
+  }, [id, mode]);
 
-  function updateContact(contact?: OpportunityContact) {
-    setContactId(contact?.id ?? "");
-    setError("");
-  }
-
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving || readOnly) return;
+    if (!contact || !serviceId || !ownerId || Number(value) <= 0) { setError("Select a contact, service and owner, and enter a positive value."); return; }
+    setSaving(true);
     setError("");
-    if (!selectedContact) { setError("Search for and select an existing lead or client."); return; }
-    if (!serviceType) { setError("Choose the service this opportunity relates to."); return; }
-    if (Number(estimatedValue) <= 0) { setError("Enter an estimated value greater than zero."); return; }
-    if (!assignedToEmail) { setError("Select an active salesperson to own this opportunity."); return; }
-    if (session.role === "admin" && !assignedOwner) { setError("Select yourself or an active salesperson from the list."); return; }
-
-    const opportunityId = `opportunity-${crypto.randomUUID()}`;
-    const opportunityTitle = `${selectedContact.name} · ${serviceType}`;
-    const activeFollowUps = followUps.filter((slot) => slot.active && slot.date);
-    const ownerName = session.role === "salesperson" ? session.name : assignedOwner?.name ?? "";
-    const ownerEmail = session.role === "salesperson" ? session.email : assignedOwner?.email ?? "";
-    const stage = opportunityStages[0];
-    const data: Record<string, string> = {
-      name: opportunityTitle,
-      contactId: selectedContact.id,
-      contactType: selectedContact.type,
-      ...(selectedContact.leadId ? { leadId: selectedContact.leadId } : {}),
-      ...(selectedContact.clientId ? { clientId: selectedContact.clientId } : {}),
-      leadContactName: selectedContact.name,
-      client: selectedContact.name,
-      company: selectedContact.company,
-      clientEmail: selectedContact.email,
-      clientPhone: selectedContact.phone,
-      serviceType,
-      currency,
-      estimatedValue,
-      stage,
-      owner: ownerName,
-      ownerEmail,
-      followUps: JSON.stringify(followUps),
-      followUpDate: activeFollowUps[0]?.date ?? "",
-      notes: sanitizeRichHtml(notes),
-    };
-    const record: WorkspaceRecord = {
-      id: opportunityId,
-      title: opportunityTitle,
-      status: stage,
-      data,
-      createdAt: new Date().toISOString(),
-      ownerEmail,
-      createdByEmail: session.email,
-    };
-
-    const channel = assignedOwner?.followUpChannel ?? "email";
-    const createdAt = new Date().toISOString();
-    const followUpRecords: FollowUpPreviewRecord[] = activeFollowUps.map((slot, index) => ({
-      id: `${opportunityId}-follow-up-${index + 1}`,
-      title: `${serviceType} follow-up · ${selectedContact.name}`,
-      dueDate: slot.date,
-      channel,
-      status: "Scheduled",
-      assignedToEmail: ownerEmail,
-      assignedToName: ownerName,
-      contactName: selectedContact.name,
-      contactEmail: selectedContact.email,
-      contactPhone: selectedContact.phone,
-      relatedType: "Opportunity",
-      relatedId: opportunityId,
-      relatedTitle: opportunityTitle,
-      createdAt,
-    }));
-
-    saveWorkspaceRecords("opportunities", [...loadWorkspaceRecords("opportunities"), record]);
-    if (followUpRecords.length) saveFollowUpRecords([...loadFollowUpRecords(), ...followUpRecords]);
-    router.push("/opportunities");
+    try {
+      const [contactType, contactId] = contact.split(":");
+      const response = await dashboardFetch("/api/opportunity-editor", { method: mode === "edit" ? "PUT" : "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, contactType, contactId, serviceId, ownerId, currency, estimatedValue: value, notes: sanitizeRichHtml(notes), notificationHour: notificationHour ?? data?.owners.find(owner => owner.id === ownerId)?.hour ?? 9, followUps: followUps.filter((slot) => slot.active && slot.date).map((slot) => slot.date) }) });
+      const result = await response.json() as { id?: string; error?: string };
+      if (!response.ok || !result.id) throw new Error(result.error || "Could not save opportunity.");
+      router.push("/opportunities/" + result.id);
+      router.refresh();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not save opportunity.");
+      setSaving(false);
+    }
   }
 
-  if (!sessionReady) return <div className="rounded-md border border-border bg-white p-6 text-sm text-slate-500">Loading workspace…</div>;
-  if (session.role !== "admin" && session.role !== "salesperson") return <section className="mx-auto max-w-3xl rounded-md border border-border bg-white p-6 shadow-sm"><p className="text-[10px] font-bold uppercase tracking-[.16em] text-primary">Access restricted</p><h2 className="mt-2 font-heading text-xl font-bold text-slate-900">You can’t create an opportunity</h2><p className="mt-2 text-sm text-slate-500">Your workspace role does not have permission for this action.</p><Link href="/opportunities" className="mt-5 inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white">Back to opportunities<ArrowLeft size={14}/></Link></section>;
+  const contactOptions = data ? [
+    ...data.leads.map((item) => ({ id: "lead:" + item.id, name: item.contactName, company: item.companyName, email: item.email, type: "Lead" })),
+    ...data.clients.map((item) => ({ id: "client:" + item.id, name: item.fullName, company: item.companyName, email: item.email, type: "Client" })),
+  ] : [];
+  const selectedContact = contactOptions.find((item) => item.id === contact);
+  const selectedService = data?.services.find((item) => item.id === serviceId)?.title ?? data?.opportunity?.serviceTypeSnapshot ?? "";
+  const ownerName = data?.owners.find((item) => item.id === ownerId)?.name ?? "";
+  const stage = data?.opportunity?.stage.replaceAll("_", " ").toLowerCase().replace(/^./, (c) => c.toUpperCase()) ?? "Discovery";
+  const title = mode === "new" ? "New opportunity" : mode === "edit" ? "Edit opportunity" : "Opportunity details";
+  const back = mode === "edit" && id ? "/opportunities/" + id : "/opportunities";
 
-  return <div className="mx-auto max-w-4xl space-y-5">
-    <div><Link href="/opportunities" className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 transition hover:text-primary"><ArrowLeft size={14}/>Back to opportunities</Link><p className="mt-5 text-[10px] font-bold uppercase tracking-[.18em] text-primary">Sales pipeline</p><h2 className="mt-2 font-heading text-3xl font-extrabold tracking-tight text-slate-950">New opportunity</h2><p className="mt-2 text-sm leading-6 text-slate-500">Choose a lead or client, define the potential work, and schedule follow-up reminders.</p></div>
+  if (!data && !error) return <ProjectPageSkeleton mode="form" subject="opportunity"/>;
+  if (!data) return <section className="rounded-md border border-border bg-white p-6"><p role="alert" className="text-sm text-slate-600">{error}</p><Link href="/opportunities" className={secondary}>Back to opportunities</Link></section>;
 
-    <form onSubmit={submit} className="space-y-5">
-      <section className="rounded-md border border-border bg-white p-5 shadow-sm sm:p-6">
-        <div className="flex items-center gap-2"><span className="flex size-8 items-center justify-center rounded-md bg-blue-50 text-primary"><TrendingUp size={16}/></span><h3 className="font-heading text-base font-bold text-slate-900">Opportunity details</h3></div>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          <div className="sm:col-span-2"><OpportunityContactPicker contacts={contacts} selected={selectedContact} onSelect={updateContact}/>{selectedContact && <ContactDetails contact={selectedContact}/>}</div>
-          <label className={labelClass}>Service type <span className="text-rose-500">*</span><select required value={serviceType} onChange={(event) => setServiceType(event.target.value)} className={inputClass}><option value="">Choose a service</option>{publicServices.map((service) => <option key={service.number}>{service.title}</option>)}</select></label>
-          <label className={labelClass}>Currency<select value={currency} onChange={(event) => setCurrency(event.target.value as (typeof projectCurrencies)[number])} className={inputClass}>{projectCurrencies.map((item) => <option key={item}>{item}</option>)}</select></label>
-          <label className={labelClass}>Estimated value <span className="text-rose-500">*</span><input required type="number" min="0.01" step="0.01" value={estimatedValue} onChange={(event) => setEstimatedValue(event.target.value)} className={inputClass} placeholder="0.00"/></label>
-          {session.role === "admin" && <label className={labelClass}>Assigned to <span className="text-rose-500">*</span><select required value={assignedToEmail} onChange={(event) => setAssignedToEmail(event.target.value)} className={inputClass}><option value="">Select an owner</option>{opportunityOwners.map((owner) => <option key={owner.email} value={owner.email}>{owner.name} · {owner.title}{owner.email.toLowerCase() === session.email ? " · Me" : ""}</option>)}</select>{!opportunityOwners.length && <span className="mt-1.5 block text-[11px] font-normal text-amber-700">No active salesperson is available to assign this opportunity.</span>}</label>}
-        </div>
+  return <WorkspacePageLayout className="project-detail-layout" icon={<TrendingUp size={18}/>} title={title}
+    description={selectedContact ? selectedContact.name + (selectedService ? " · " + selectedService : "") : "Define the potential work and plan your next steps."}
+    headerAction={<span className="rounded-md bg-blue-50 px-3 py-1.5 text-xs font-bold text-primary">{stage}</span>}
+    rightPanelLabel="Opportunity summary" leftPanelClassName="min-h-[460px] lg:min-h-[640px]"
+    leftPanel={<form id="opportunity-editor-form" onSubmit={submit} className="space-y-6">
+      <section className="border-b border-slate-200 pb-8">
+        {sectionTitle("01", "Opportunity details", "Connect the contact, service and estimated value.")}
+        {readOnly ? <div className="mt-5 grid gap-5 sm:grid-cols-2">
+          {[["Contact", selectedContact?.name || "Unavailable"], ["Service", selectedService || "Unavailable"], ["Estimated value", currency + " " + value], ["Assigned", ownerName || "Unavailable"]].map(([key, text]) =>
+            <div key={key}><p className="text-[10px] font-bold uppercase tracking-[.12em] text-slate-400">{key}</p><p className="mt-1.5 text-sm font-semibold text-slate-800">{text}</p></div>)}
+        </div> : <fieldset className="mt-5 grid gap-4 sm:grid-cols-2">
+          <label className={label + (data.viewerRole === "ADMIN" ? " sm:col-span-2" : "")}>Client or lead <span className="text-rose-500">*</span>
+            <SelectField required value={contact} onChange={(e) => setContact(e.target.value)} className={field}><option value="">Select a contact</option>{contactOptions.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.type}{item.company ? " · " + item.company : ""}</option>)}</SelectField>
+          </label>
+          <label className={label}>Service <span className="text-rose-500">*</span><SelectField required value={serviceId} onChange={(e) => setServiceId(e.target.value)} className={field}><option value="">{selectedService || "Select a service"}</option>{data.services.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</SelectField></label>
+          <label className={label}>Currency<SelectField value={currency} onChange={(e) => setCurrency(e.target.value)} className={field}>{["USD", "BDT", "EUR", "GBP", "AED"].map((item) => <option key={item}>{item}</option>)}</SelectField></label>
+          <label className={label}>Estimated value <span className="text-rose-500">*</span><input required type="number" min="0.01" step="0.01" value={value} onChange={(e) => setValue(e.target.value)} className={field} placeholder="0.00"/></label>
+          {data.viewerRole === "ADMIN" && <label className={label}>Assigned <span className="text-rose-500">*</span><SelectField required value={ownerId} onChange={(e) => { setOwnerId(e.target.value); setNotificationHour(null); }} className={field}><option value="">Select a person</option>{data.owners.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</SelectField></label>}
+        </fieldset>}
       </section>
-
-      <OpportunityFollowUpFields value={followUps} onChange={setFollowUps}/>
-
-      <section className="rounded-md border border-border bg-white p-5 shadow-sm sm:p-6"><div><h3 className="font-heading text-base font-bold text-slate-900">Notes</h3><p className="mt-1 text-xs leading-5 text-slate-500">Record outreach context, client needs, and useful next steps.</p></div><div className="mt-4"><RichContentEditor value={notes} onChange={setNotes} ariaLabel="Opportunity notes" placeholder="Add discovery notes, questions, and conversation history."/></div></section>
-
-      {error && <p role="alert" className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">{error}</p>}
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Link href="/opportunities" className="inline-flex h-10 items-center justify-center rounded-md border border-slate-200 px-4 text-xs font-semibold text-slate-600 hover:bg-slate-50">Cancel</Link><button type="submit" className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"><Plus size={14}/>Save opportunity</button></div>
-      <p className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] leading-5 text-amber-900">Opportunities and scheduled reminders are saved in this browser preview only. No email or WhatsApp message is sent until messaging and scheduling are connected.</p>
-    </form>
-  </div>;
+      <section className="border-b border-slate-200 pb-8">
+        {sectionTitle("02", "Notes", "Record discovery notes and useful next steps.")}
+        <div className="mt-5">{readOnly ? <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(notes) || "No notes added." }}/> : <RichContentEditor value={notes} onChange={setNotes} ariaLabel="Opportunity notes" placeholder="Add discovery notes and conversation history."/>}</div>
+      </section>
+      <section>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          {sectionTitle("03", "Follow-ups", "Scheduled reminders for this opportunity.")}
+          {mode === "new" && <div className="flex items-center gap-2"><span className={label}>Reminder hour</span><HourPicker value={notificationHour ?? data.owners.find(owner => owner.id === ownerId)?.hour ?? 9} onChange={setNotificationHour}/></div>}
+        </div>
+        {mode === "new" ? <div className="mt-5"><OpportunityFollowUpFields value={followUps} onChange={setFollowUps}/></div> :
+          <div className="mt-4 space-y-2 text-sm text-slate-600">{data.opportunity?.followUps.length ? data.opportunity.followUps.map((slot, index) => <p key={index}>{slot.date} · {slot.status}</p>) : <p>No follow-ups scheduled.</p>}<Link href="/apps/follow-ups" className="text-xs font-semibold text-primary">Manage follow-ups</Link></div>}
+      </section>
+      {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
+    </form>}
+    rightPanel={<OpportunityDetailStatus enabled={readOnly} id={id!} status={stage === "Proposal sent" ? "Proposal Sent" : stage === "Closed won" ? "Closed Won" : stage === "Closed lost" ? "Closed Lost" : stage}><div className="space-y-5">
+      <h2 className="font-heading text-base font-bold text-slate-900">Opportunity summary</h2>
+      {[["Status", stage], ["Contact", selectedContact?.name || "Not selected"], ["Service", selectedService || "Not selected"], ["Estimated value", value ? currency + " " + value : "Not entered"], ["Assigned", ownerName || "Not selected"]].map(([key, text]) =>
+        <div key={key} className="border-b border-slate-200 pb-4"><p className="text-[10px] font-bold uppercase tracking-[.12em] text-slate-400">{key}</p><p className="mt-1.5 text-sm font-semibold text-slate-800">{text}</p></div>)}
+      <div className="flex flex-col gap-2">
+        {readOnly && data.opportunity?.stage === "CLOSED_WON" && (revisionRequested ? <Link href={"/opportunities/" + id + "/project-request"} className={primary}>Revise project request</Link> : (!data.opportunity.projectId || data.viewerRole === "ADMIN") && <Link href={data.opportunity.projectId ? "/projects/" + data.opportunity.projectId : "/opportunities/" + id + "/project-request"} className={primary}>{data.opportunity.projectId ? "View project" : "Submit project request"}</Link>)} {readOnly ? (data.opportunity?.stage !== "CLOSED_WON" && <Link href={"/opportunities/" + id + "/edit"} className={primary}><Pencil size={14}/>Edit opportunity</Link>) :
+          <button type="submit" form="opportunity-editor-form" disabled={saving} className={primary}><Check size={14}/>{saving ? "Saving…" : mode === "edit" ? "Save changes" : "Create opportunity"}</button>}
+        {mode === "edit" && <Link href={"/opportunities/" + id} className={secondary}><Eye size={14}/>View opportunity</Link>}
+        {!readOnly && <Link href={back} className={secondary}><ArrowLeft size={14}/>{mode === "edit" ? "Cancel" : "Back to opportunities"}</Link>}
+      </div>
+    </div></OpportunityDetailStatus>}  />;
 }

@@ -1,4 +1,11 @@
 "use client";
+import { useSystemPreferences } from "@/components/settings/system-preferences";
+import { dashboardFetch } from "@/features/dashboard/dashboard-cache";
+import { emptyTerms } from "@/components/billing/billing-terms-fields";
+import { ProjectBillingFields, billingTypeForBudget } from "@/components/billing/project-billing-fields";
+import { billingTermsSchema, type BillingTerms } from "@/features/billing/types";
+
+import { ProjectPageSkeleton } from "@/components/projects/project-page-skeleton";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -21,8 +28,8 @@ const inputClass = "mt-2 h-11 w-full rounded-md border border-slate-200 bg-white
 const dateInputClass = inputClass.replace("mt-2 ", "");
 const labelClass = "block text-xs font-semibold text-slate-700";
 
-function localDateToday() {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+function localDateToday(timezone = "Asia/Dhaka") {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
   const value = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
   return `${value("year")}-${value("month")}-${value("day")}`;
 }
@@ -31,16 +38,19 @@ function SectionTitle({ number, title, description }: { number: string; title: s
   return <div className="flex items-start gap-3"><span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-blue-50 text-[10px] font-extrabold text-primary">{number}</span><div><h3 className="font-heading text-base font-bold text-slate-900">{title}</h3>{description && <p className="mt-1 text-xs leading-5 text-slate-500">{description}</p>}</div></div>;
 }
 
-export function ProjectForm({ projectId }: { projectId?: string }) {
+export function ProjectForm({ projectId, defaultCurrency = "USD" }: { projectId?: string; defaultCurrency?: string }) {
   const router = useRouter();
+  const { timezone } = useSystemPreferences();
   const [name, setName] = useState("");
   const [client, setClient] = useState<ClientDirectoryRecord | null>(null);
   const [serviceType, setServiceType] = useState("");
   const [status, setStatus] = useState<(typeof projectStatuses)[number]>("Planning");
-  const [budgetType, setBudgetType] = useState<(typeof projectBudgetTypes)[number]>("Fixed price");
+  const [billingTerms, setBillingTerms] = useState<BillingTerms>({ ...emptyTerms, billingType: "FULL", schedule: "ON_COMPLETION" });
+  const selectedBilling = billingTerms.billingType ?? "FULL";
+  const budgetType: (typeof projectBudgetTypes)[number] = selectedBilling === "NONE" ? "No budget" : selectedBilling === "HOURLY" ? "Hourly" : selectedBilling === "MONTHLY" || selectedBilling === "WEEKLY" ? "Retainer" : "Fixed price";
   const [budget, setBudget] = useState("");
-  const [currency, setCurrency] = useState<(typeof projectCurrencies)[number]>("USD");
-  const [startDate, setStartDate] = useState(localDateToday);
+  const [currency, setCurrency] = useState<(typeof projectCurrencies)[number]>(projectCurrencies.find(c => c === defaultCurrency) ?? "USD");
+  const [startDate, setStartDate] = useState(() => localDateToday(timezone));
   const [completionDate, setCompletionDate] = useState("");
   const [members, setMembers] = useState<TeamMemberRecord[]>([]);
   const [teamMemberIds, setTeamMemberIds] = useState<string[]>([]);
@@ -57,26 +67,35 @@ export function ProjectForm({ projectId }: { projectId?: string }) {
     let cancelled = false;
     void (async () => {
       try {
-        const teamResponse = await fetch("/api/team-management", { cache: "no-store" });
+        const teamResponse = await dashboardFetch("/api/team-management", { cache: "no-store" });
         const teamResult = await teamResponse.json() as { members?: Omit<TeamMemberRecord, "canManageSite" | "publicProfile" | "profileComplete" | "status">[]; error?: string };
         if (!teamResponse.ok) throw new Error(teamResult.error ?? "Could not load project team members.");
         if (cancelled) return;
         setMembers((teamResult.members ?? []).map((member) => ({ ...member, canManageSite: false, publicProfile: false, profileComplete: true, status: "Active" })));
         if (projectId) {
-          const projectsResponse = await fetch("/api/workspace-records/projects", { cache: "no-store" });
+          const projectsResponse = await dashboardFetch("/api/workspace-records/projects", { cache: "no-store" });
           const projectsResult = await projectsResponse.json() as { records?: WorkspaceRecord[]; error?: string };
           if (!projectsResponse.ok) throw new Error(projectsResult.error ?? "Could not load this project.");
           const record = projectsResult.records?.find((item) => item.id === projectId || item.data.projectSlug === projectId);
           if (!record) throw new Error("This project could not be found.");
           if (cancelled) return;
+          const billingResponse = await dashboardFetch("/api/billing?projectId=" + encodeURIComponent(record.id), { cache: "no-store" });
+          if (!billingResponse.ok) throw new Error("Could not load project billing information.");
+          if (billingResponse.ok) {
+            const billing = await billingResponse.json();
+            const parsed = billingTermsSchema.safeParse(billing.project?.billingTerms);
+            const terms = parsed.success ? parsed.data : emptyTerms;
+            const billingType = billingTypeForBudget(record.data.budgetType ?? "", terms);
+            setBillingTerms({ ...terms, billingType, ...(["HOURLY", "MONTHLY", "WEEKLY"].includes(billingType) ? { rate: terms.rate || record.data.budget || undefined } : {}) });
+          }
           setEditingProject(record);
           setName(record.title);
-          setServiceType(record.data.serviceType ?? "");
+          const existingService = record.data.serviceType ?? "";
+          setServiceType(publicServices.find((service) => service.title.trim().toLowerCase() === existingService.trim().toLowerCase())?.title ?? existingService);
           setStatus((projectStatuses.find((item) => item.toLowerCase() === record.status.toLowerCase()) ?? "Planning") as (typeof projectStatuses)[number]);
-          setBudgetType((projectBudgetTypes.find((item) => item.toLowerCase() === record.data.budgetType?.toLowerCase()) ?? "No budget") as (typeof projectBudgetTypes)[number]);
           setBudget(record.data.budget ?? "");
           setCurrency((projectCurrencies.find((item) => item === record.data.currency) ?? "USD") as (typeof projectCurrencies)[number]);
-          setStartDate(record.data.startDate || localDateToday());
+          setStartDate(record.data.startDate || localDateToday(timezone));
           setCompletionDate(record.data.completionDate || "");
           setGithubUrl(record.data.githubUrl ?? "");
           setBrief(record.data.description ?? "");
@@ -117,6 +136,8 @@ export function ProjectForm({ projectId }: { projectId?: string }) {
       serviceType,
       status,
       budgetType,
+      billingType: selectedBilling,
+      billingTerms: JSON.stringify(billingTerms),
       budget: budgetType === "No budget" ? "" : budget,
       currency: budgetType === "No budget" ? "" : currency,
       startDate,
@@ -137,15 +158,17 @@ export function ProjectForm({ projectId }: { projectId?: string }) {
     const incompleteAsset = assets.some((asset) => Boolean(asset.label.trim()) !== Boolean(asset.url.trim()));
     if (incompleteAsset) { setError("Add both a label and URL for each project asset link."); return; }
     if (budgetType !== "No budget" && Number(budget) <= 0) { setError("Enter a budget amount greater than zero, or choose No budget."); return; }
+    if (selectedBilling === "MILESTONE" && !billingTerms.milestones?.length) { setError("Add at least one milestone."); return; }
+    if (selectedBilling === "PARTIAL" && Number(billingTerms.reportedReceived || 0) > Number(budget)) { setError("Advance cannot exceed the project budget."); return; }
     if (status === "Completed" && !completionDate) { setError("Add the completion date for a completed project."); return; }
     if (completionDate && completionDate < startDate) { setError("The completion date cannot be earlier than the start date."); return; }
 
     setSaving(true);
     try {
-      const response = await fetch("/api/projects", {
+      const response = await dashboardFetch("/api/projects", {
         method: editingProject ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...(editingProject ? { id: editingProject.id } : {}), name: name.trim(), clientName: client.fullName, clientEmail: client.email, serviceType, status, budgetType, budget, currency, startDate, completionDate, teamMemberIds, gitRepoUrl: githubUrl.trim(), assets: assets.filter((asset) => asset.label.trim() && asset.url.trim()).map((asset) => ({ label: asset.label.trim(), url: asset.url.trim() })), briefHtml: sanitizeRichHtml(brief) }),
+        body: JSON.stringify({ ...(editingProject ? { id: editingProject.id } : {}), name: name.trim(), clientName: client.fullName, clientEmail: client.email, serviceType, status, budgetType, budget, currency, billingTerms, startDate, completionDate, teamMemberIds, gitRepoUrl: githubUrl.trim(), assets: assets.filter((asset) => asset.label.trim() && asset.url.trim()).map((asset) => ({ label: asset.label.trim(), url: asset.url.trim() })), briefHtml: sanitizeRichHtml(brief) }),
       });
       const result = await response.json() as { error?: string; project?: { id: string } };
       if (!response.ok) throw new Error(result.error ?? (editingProject ? "Could not update this project." : "Could not create this project."));
@@ -157,7 +180,7 @@ export function ProjectForm({ projectId }: { projectId?: string }) {
     }
   }
 
-  if (projectLoading) return <div className="rounded-md border border-border bg-white p-6 text-sm text-slate-500">Loading project for editing…</div>;
+  if (projectLoading) return <ProjectPageSkeleton mode="form" />;
   if (projectId && !editingProject) return <section className="rounded-md border border-border bg-white p-6"><p role="alert" className="text-sm text-rose-700">{error || "This project is unavailable."}</p></section>;
 
   return <WorkspacePageLayout
@@ -168,33 +191,32 @@ export function ProjectForm({ projectId }: { projectId?: string }) {
     headerAction={<span className="inline-flex w-fit whitespace-nowrap rounded-md bg-blue-50 px-3 py-1.5 text-xs font-bold text-primary">{status}</span>}
     leftPanelClassName="min-h-[520px] lg:min-h-[720px]"
     rightPanelLabel="Project preview"
-    leftPanel={<form onSubmit={submit} className="space-y-5">
-      <section className="rounded-md border border-border bg-white p-5 shadow-sm sm:p-6">
+    leftPanel={<form onSubmit={submit} className="space-y-6">
+      <section className="border-b border-slate-200 pb-8">
         <SectionTitle number="01" title="Project details" description="Identify the work and connect it to a client and service." />
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <label className={labelClass}>Project name <span className="text-rose-500">*</span><input required autoFocus value={name} onChange={(event) => setName(event.target.value)} className={inputClass} placeholder="e.g. Ecommerce website redesign" /></label>
           <ClientPicker selected={client} onSelect={setClient}/>
           <label className={labelClass}>Client email<input readOnly required type="email" value={client?.email ?? ""} className={`${inputClass} bg-slate-50 text-slate-600`} placeholder="Select a client to fill in their email" /></label>
-          <label className={labelClass}>Service type <span className="text-rose-500">*</span><select required value={serviceType} onChange={(event) => setServiceType(event.target.value)} className={inputClass}><option value="">Choose a service</option>{publicServices.map((service) => <option key={service.number} value={service.title}>{service.title}</option>)}</select></label>
+          <label className={labelClass}>Service type <span className="text-rose-500">*</span><select required value={serviceType} onChange={(event) => setServiceType(event.target.value)} className={inputClass}><option value="">Choose a service</option>{serviceType && !publicServices.some((service) => service.title === serviceType) && <option value={serviceType}>{serviceType}</option>}{publicServices.map((service) => <option key={service.number} value={service.title}>{service.title}</option>)}</select></label>
         </div>
       </section>
 
-      <section className="rounded-md border border-border bg-white p-5 shadow-sm sm:p-6">
-        <SectionTitle number="02" title="Status, budget and timeline" description="Track the delivery stage, pricing, and project dates." />
+      <section className="border-b border-slate-200 pb-8">
+        <SectionTitle number="02" title="Status and timeline" description="Set the delivery stage and project dates." />
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          <label className={labelClass}>Status <select value={status} onChange={(event) => setStatus(event.target.value as (typeof projectStatuses)[number])} className={inputClass}>{projectStatuses.map((option) => <option key={option}>{option}</option>)}</select></label>
-          <label className={labelClass}>Budget type <select value={budgetType} onChange={(event) => setBudgetType(event.target.value as (typeof projectBudgetTypes)[number])} className={inputClass}>{projectBudgetTypes.map((option) => <option key={option}>{option}</option>)}</select></label>
-          {budgetType !== "No budget" && <>
-            <label className={labelClass}>Amount <span className="text-rose-500">*</span><input required type="number" min="0.01" step="0.01" value={budget} onChange={(event) => setBudget(event.target.value)} className={inputClass} placeholder="0.00" /></label>
-            <label className={labelClass}>Currency<select value={currency} onChange={(event) => setCurrency(event.target.value as (typeof projectCurrencies)[number])} className={inputClass}>{projectCurrencies.map((option) => <option key={option}>{option}</option>)}</select></label>
-          </>}
+          <label className={labelClass}>Status <select disabled={editingProject?.status === "In Review"} value={status} onChange={(event) => setStatus(event.target.value as (typeof projectStatuses)[number])} className={inputClass}>{(editingProject?.status === "In Review" ? ["Planning"] : projectStatuses).map((option) => <option key={option}>{option}</option>)}</select>{editingProject?.status === "In Review" && <span className="mt-1 block text-xs text-slate-500">Approval moves this request to Planning.</span>}</label>
           <label className={labelClass}>Start date <span className="text-rose-500">*</span><CalendarDatePicker required value={startDate} onChange={setStartDate} className={dateInputClass} ariaLabel="Start date" /></label>
           <label className={labelClass}>Completion date{status === "Completed" && <span className="text-rose-500"> *</span>}<CalendarDatePicker required={status === "Completed"} min={startDate} value={completionDate} onChange={setCompletionDate} className={dateInputClass} ariaLabel="Completion date" /></label>
         </div>
       </section>
 
-      <section className="rounded-md border border-border bg-white p-5 shadow-sm sm:p-6">
-        <SectionTitle number="03" title="Team and repository" description="Assign active admins, employees, or salespeople and connect the source repository." />
+      <section className="border-b border-slate-200 pb-8">
+        <SectionTitle number="03" title="Billing information" description="Choose how this project will be billed."/>
+        <div className="mt-5"><ProjectBillingFields value={billingTerms} onChange={setBillingTerms} budget={budget} onBudget={setBudget} currency={currency} onCurrency={setCurrency}/></div>
+      </section>
+      <section className="border-b border-slate-200 pb-8">
+        <SectionTitle number="04" title="Team and repository" description="Assign active admins, employees, or salespeople and connect the source repository." />
         <div className="mt-5">
           <p className="text-xs font-semibold text-slate-700">Team members</p>
           {teamLoading ? <p className="mt-2 text-xs text-slate-500">Loading active team members…</p> : members.length ? <div className="mt-2 grid gap-2 sm:grid-cols-2">{members.map((member) => {
@@ -207,14 +229,15 @@ export function ProjectForm({ projectId }: { projectId?: string }) {
 
       <ProjectAssetsField value={assets} onChange={setAssets}/>
 
-      <section className="rounded-md border border-border bg-white p-5 shadow-sm sm:p-6">
+      <section className="border-b border-slate-200 pb-8">
         <SectionTitle number="05" title="Project brief" description="Write the project scope and important context using the shared rich-text editor." />
         <div className="mt-5"><RichContentEditor value={brief} onChange={setBrief} ariaLabel="Project brief" placeholder="Describe the project scope, goals, deliverables, and important context." /></div>
       </section>
 
       {error && <p role="alert" className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">{error}</p>}
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Link href={editingProject ? `/projects/${encodeURIComponent(editingProject.data.projectSlug || editingProject.id)}` : "/projects"} className="inline-flex h-10 items-center justify-center rounded-md border border-slate-200 px-4 text-xs font-semibold text-slate-600 hover:bg-slate-50">Cancel</Link><button type="submit" disabled={saving || teamLoading} className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white transition hover:bg-primary-hover disabled:cursor-wait disabled:opacity-60"><BriefcaseBusiness size={14}/>{saving ? "Saving changes…" : editingProject ? "Save changes" : "Create project"}</button></div>
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Link href={editingProject ? `/projects/${encodeURIComponent(editingProject.data.projectSlug || editingProject.id)}` : "/projects"} className="inline-flex h-10 items-center justify-center rounded-md border border-slate-200 px-4 text-xs font-semibold text-slate-600 hover:bg-slate-50">Cancel</Link><button type="submit" disabled={saving || teamLoading} className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white transition hover:bg-primary-hover disabled:cursor-wait disabled:opacity-60"><BriefcaseBusiness size={14}/>{saving ? "Saving changes…" : editingProject?.status === "In Review" ? "Approve and move to Planning" : editingProject ? "Save changes" : "Create project"}</button></div>
     </form>}
     rightPanel={<ProjectDetailsPanel project={previewProject} />}
   />;
 }
+

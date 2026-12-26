@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/features/dashboard/dashboard-cache";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
@@ -35,22 +36,21 @@ export function CategoryDirectoryTable() {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loadedType, setLoadedType] = useState<string | null>(null);
+  const loading = loadedType !== activeType;
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setError("");
-    fetch(`/api/cms/categories?type=${activeType}`)
+    dashboardFetch(`/api/cms/categories?type=${activeType}`)
       .then(async (response) => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Could not load categories.");
-        if (!cancelled) setCategories(data.categories);
+        if (!cancelled) { setCategories(data.categories); setError(""); }
       })
       .catch((reason: unknown) => { if (!cancelled) setError(reason instanceof Error ? reason.message : "Could not load categories."); })
-      .finally(() => { if (!cancelled) setLoading(false); });
+      .finally(() => { if (!cancelled) setLoadedType(activeType); });
     return () => { cancelled = true; };
   }, [activeType]);
 
@@ -60,7 +60,7 @@ export function CategoryDirectoryTable() {
     setSaving(true);
     setError("");
     try {
-      const response = await fetch("/api/cms/categories", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, type: activeType }) });
+      const response = await dashboardFetch("/api/cms/categories", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, type: activeType }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not save the category.");
       setCategories((current) => [...current, { ...data.category, usageCount: 0 }].sort((a, b) => a.name.localeCompare(b.name)));
@@ -78,7 +78,7 @@ export function CategoryDirectoryTable() {
     setSaving(true);
     setError("");
     try {
-      const response = await fetch("/api/cms/categories", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: category.id, name: editName, type: activeType }) });
+      const response = await dashboardFetch("/api/cms/categories", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: category.id, name: editName, type: activeType }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not update the category.");
       setCategories((current) => current.map((item) => item.id === category.id ? { ...item, ...data.category } : item).sort((a, b) => a.name.localeCompare(b.name)));
@@ -95,7 +95,7 @@ export function CategoryDirectoryTable() {
     if (!window.confirm(`Delete “${category.name}”?`)) return;
     setError("");
     try {
-      const response = await fetch("/api/cms/categories", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: category.id }) });
+      const response = await dashboardFetch("/api/cms/categories", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: category.id }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not delete the category.");
       setCategories((current) => current.filter((item) => item.id !== category.id));
@@ -142,7 +142,7 @@ export function CategoryDirectoryTable() {
       getRowId={(category) => category.id}
       title="Categories list"
       searchPlaceholder={`Search ${activeType.toLowerCase()} categories`}
-      pageSize={8}
+     
       loading={loading}
       variant="plain"
       emptyTitle={`No ${activeType.toLowerCase()} categories yet`}

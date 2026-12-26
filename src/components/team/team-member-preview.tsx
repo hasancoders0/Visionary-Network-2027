@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/features/dashboard/dashboard-cache";
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
@@ -38,7 +39,7 @@ export function TeamMemberPreview({ memberId }: { memberId: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    void fetch(`/api/team-management/${encodeURIComponent(memberId)}`, { cache: "no-store" })
+    void dashboardFetch(`/api/team-management/${encodeURIComponent(memberId)}`, { cache: "no-store" })
       .then(async (response) => {
         const result = await response.json() as { member?: MemberProfile; error?: string };
         if (!response.ok || !result.member) throw new Error(result.error ?? "Could not load this team profile.");

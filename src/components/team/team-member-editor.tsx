@@ -1,11 +1,12 @@
 "use client";
+import { dashboardFetch } from "@/features/dashboard/dashboard-cache";
 
-import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, KeyRound, LockKeyhole, Save, UserRound } from "lucide-react";
+import { KeyRound, LockKeyhole, Save, UserRound } from "lucide-react";
+import { WorkspacePageLayout } from "@/components/layouts/workspace-page-layout";
 import { ImageSourceField } from "@/components/shared/image-source-field";
-import { loadTeamMembers, makeImagePersistent, saveTeamMembers, type EmploymentType, type TeamMemberRecord, type TeamMemberSocialLinks, type TeamMemberStatus, type TeamRole } from "@/features/team/team-preview-store";
+import { makeImagePersistent, type EmploymentType, type TeamMemberRecord, type TeamMemberSocialLinks, type TeamMemberStatus, type TeamRole } from "@/features/team/team-preview-store";
 
 const inputClass = "mt-2 h-11 w-full rounded-md border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-4 focus:ring-primary/10";
 const labelClass = "text-xs font-semibold text-slate-700";
@@ -17,11 +18,10 @@ export function TeamMemberEditor({ memberId }: { memberId: string }) {
   const [member, setMember] = useState<TeamMemberRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState("");
-  const [personalEmail, setPersonalEmail] = useState("");
   const [businessEmail, setBusinessEmail] = useState("");
   const [username, setUsername] = useState("");
   const [title, setTitle] = useState("");
-  const [role, setRole] = useState<Exclude<TeamRole, "Admin">>("Employee");
+  const [role, setRole] = useState<TeamRole>("Employee");
   const [employmentType, setEmploymentType] = useState<EmploymentType>("Full-time");
   const [status, setStatus] = useState<TeamMemberStatus>("Active");
   const [phone, setPhone] = useState("");
@@ -39,30 +39,46 @@ export function TeamMemberEditor({ memberId }: { memberId: string }) {
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
-    const current = loadTeamMembers().find((entry) => entry.id === memberId && entry.role !== "Admin" && !entry.removedAt) ?? null;
-    setMember(current);
-    if (current) {
-      setName(current.name);
-      setPersonalEmail(current.personalEmail ?? "");
-      setBusinessEmail(current.email);
-      setUsername(current.username ?? "");
-      setTitle(current.title);
-      setRole(current.role === "Salesperson" ? "Salesperson" : "Employee");
-      setEmploymentType(current.employmentType ?? "Full-time");
-      setStatus(current.status);
-      setPhone(current.phone ?? "");
-      setLocation(current.location ?? "");
-      setBio(current.bio ?? "");
-      setSkills((current.skills ?? []).join(", "));
-      setWebsite(current.socialLinks?.portfolio ?? current.website ?? "");
-      setLinkedin(current.socialLinks?.linkedin ?? "");
-      setFacebook(current.socialLinks?.facebook ?? "");
-      setGithub(current.socialLinks?.github ?? "");
-      setImage(current.image ?? null);
-      setImageName(current.image ? "Current profile photo" : "");
-      setCanManageSite(current.canManageSite);
+    let cancelled = false;
+    async function loadMember() {
+      try {
+        const response = await dashboardFetch(`/api/team-management/${encodeURIComponent(memberId)}`, { cache: "no-store" });
+        const result = await response.json() as { member?: Record<string, unknown>; error?: string };
+        if (!response.ok || !result.member) throw new Error(result.error || "Could not load this team member.");
+        const data = result.member;
+        const mappedRole: TeamRole = data.role === "SALESPERSON" ? "Salesperson" : data.role === "ADMIN" ? "Admin" : "Employee";
+        const mappedStatus: TeamMemberStatus = data.status === "INVITED" ? "Invitation pending" : data.status === "ON_LEAVE" ? "On leave" : data.status === "TERMINATED" || data.status === "DISABLED" ? "Terminated" : "Active";
+        const mappedEmploymentType = data.employmentType === "FULL_TIME" ? "Full-time" : data.employmentType === "PART_TIME" ? "Part-time" : data.employmentType === "CONTRACT" ? "Contract" : data.employmentType === "INTERNSHIP" ? "Internship" : "Full-time";
+        const socialLinks = { linkedin: typeof data.linkedinUrl === "string" ? data.linkedinUrl : undefined, facebook: typeof data.facebookUrl === "string" ? data.facebookUrl : undefined, github: typeof data.githubUrl === "string" ? data.githubUrl : undefined, portfolio: typeof data.portfolioUrl === "string" ? data.portfolioUrl : undefined };
+        const current: TeamMemberRecord = { id: String(data.id), name: String(data.name || ""), email: String(data.businessEmail || data.email || ""), title: String(data.title || ""), role: mappedRole, employmentType: mappedEmploymentType, canManageSite: data.canManageSite === true, publicProfile: data.publicVisible === true, profileComplete: true, status: mappedStatus, username: typeof data.username === "string" ? data.username : undefined, image: typeof data.image === "string" ? data.image : undefined, phone: typeof data.phone === "string" ? data.phone : undefined, location: typeof data.location === "string" ? data.location : undefined, bio: typeof data.bio === "string" ? data.bio : undefined, website: typeof data.website === "string" ? data.website : undefined, skills: Array.isArray(data.skills) ? data.skills.filter((skill): skill is string => typeof skill === "string") : [], socialLinks };
+        if (cancelled) return;
+        setMember(current);
+        setBusinessEmail(current.email);
+        setUsername(current.username ?? "");
+        setName(current.name);
+        setTitle(current.title);
+        setRole(current.role);
+        setEmploymentType(current.employmentType ?? "Full-time");
+        setStatus(current.status);
+        setPhone(current.phone ?? "");
+        setLocation(current.location ?? "");
+        setBio(current.bio ?? "");
+        setSkills((current.skills ?? []).join(", "));
+        setWebsite(socialLinks.portfolio ?? current.website ?? "");
+        setLinkedin(socialLinks.linkedin ?? "");
+        setFacebook(socialLinks.facebook ?? "");
+        setGithub(socialLinks.github ?? "");
+        setImage(current.image ?? null);
+        setImageName(current.image ? "Current profile photo" : "");
+        setCanManageSite(current.canManageSite);
+      } catch (loadError) {
+        if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Could not load this team member.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     }
-    setLoading(false);
+    void loadMember();
+    return () => { cancelled = true; };
   }, [memberId]);
 
   async function saveMember(event: FormEvent<HTMLFormElement>) {
@@ -70,77 +86,63 @@ export function TeamMemberEditor({ memberId }: { memberId: string }) {
     if (!member) return;
     setError("");
     const normalizedEmail = businessEmail.trim().toLowerCase();
-    const normalizedPersonalEmail = personalEmail.trim().toLowerCase();
     const normalizedUsername = username.trim();
-    const members = loadTeamMembers();
     if (normalizedUsername && normalizedUsername.length < 3) {
       setError("A username must contain at least 3 characters.");
-      return;
-    }
-    if (members.some((entry) => entry.id !== member.id && !entry.removedAt && entry.email.toLowerCase() === normalizedEmail)) {
-      setError("Another workspace member already uses this business email.");
-      return;
-    }
-    if (normalizedPersonalEmail && members.some((entry) => entry.id !== member.id && !entry.removedAt && entry.personalEmail?.toLowerCase() === normalizedPersonalEmail)) {
-      setError("Another workspace member already uses this personal email.");
-      return;
-    }
-    if (normalizedUsername && members.some((entry) => entry.id !== member.id && !entry.removedAt && entry.username?.toLowerCase() === normalizedUsername.toLowerCase())) {
-      setError("That username is already in use.");
       return;
     }
     try {
       const persistentImage = await makeImagePersistent(image);
       const cleanedSkills = Array.from(new Set(skills.split(/[,;\n]/).map((skill) => skill.trim()).filter(Boolean))).slice(0, 20);
       const socialLinks: TeamMemberSocialLinks = { linkedin: linkedin.trim() || undefined, facebook: facebook.trim() || undefined, github: github.trim() || undefined, portfolio: website.trim() || undefined };
-      const updated: TeamMemberRecord = {
+      const payload = {
         ...member,
         name: name.trim(),
-        personalEmail: normalizedPersonalEmail,
-        email: normalizedEmail,
-        username: normalizedUsername || undefined,
+        businessEmail: normalizedEmail,
+        username: normalizedUsername,
         title: title.trim(),
         role,
         employmentType,
-        status: member.status === "Invitation pending" ? "Invitation pending" : status,
+        status: member.status === "Invitation pending" ? member.status : status,
         phone: phone.trim(),
         location: location.trim(),
         bio: bio.trim(),
         website: website.trim(),
         skills: cleanedSkills,
-        socialLinks,
+        linkedin: socialLinks.linkedin,
+        facebook: socialLinks.facebook,
+        github: socialLinks.github,
         image: persistentImage,
         canManageSite: role === "Employee" && canManageSite,
       };
-      saveTeamMembers(members.map((entry) => entry.id === member.id ? updated : entry));
-      window.dispatchEvent(new Event("visionary-account-updated"));
+      const response = await dashboardFetch(`/api/team-management/${encodeURIComponent(member.id)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error || "Could not save this team member.");
+      const updated: TeamMemberRecord = { ...member, name: payload.name, email: payload.businessEmail, username: payload.username || undefined, title: payload.title, role: payload.role, employmentType: payload.employmentType, status: payload.status, phone: payload.phone, location: payload.location, bio: payload.bio, website: payload.website, skills: payload.skills, socialLinks, image: persistentImage ?? undefined, canManageSite: payload.canManageSite };
       setMember(updated);
       setSaved(true);
       router.refresh();
     } catch (saveFailure) {
-      setError(saveFailure instanceof Error ? saveFailure.message : "The member details could not be saved in this browser preview.");
+      setError(saveFailure instanceof Error ? saveFailure.message : "The member details could not be saved to the workspace database.");
     }
   }
 
   if (loading) return <div className="rounded-md border border-border bg-white p-8 text-sm text-slate-500">Loading member…</div>;
-  if (!member) return <section className="rounded-md border border-border bg-white p-8"><h2 className="font-heading text-xl font-bold text-slate-900">Member not found</h2><p className="mt-2 text-sm text-slate-500">This member may have been removed from the browser preview.</p><Link href="/team-management" className="mt-5 inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 px-4 text-xs font-semibold text-slate-700"><ArrowLeft size={14} />Back to team management</Link></section>;
+  if (!member) return <WorkspacePageLayout icon={<UserRound size={19} />} title="Edit team member" leftPanel={<><h2 className="font-heading text-lg font-bold text-slate-900">{error ? "Could not load member" : "Member not found"}</h2><p className="mt-2 text-sm text-slate-500">{error || "This member could not be found in the database."}</p></>} />;
 
-  return <div className="mx-auto max-w-5xl space-y-6">
-    <div><Link href="/team-management" className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 transition hover:text-primary"><ArrowLeft size={14} />Back to team management</Link><p className="mt-5 text-[10px] font-bold uppercase tracking-[.18em] text-primary">People and access</p><h2 className="mt-2 font-heading text-3xl font-extrabold tracking-tight text-slate-950">Edit team member</h2><p className="mt-2 text-sm leading-6 text-slate-500">Update this member’s contact information, work identity, account username, and status.</p></div>
-
-    <form onSubmit={saveMember} className="space-y-5">
-      <section className="rounded-md border border-border bg-white p-5 shadow-sm sm:p-7"><div className="flex items-center gap-2"><span className="flex size-8 items-center justify-center rounded-md bg-blue-50 text-primary"><UserRound size={16} /></span><h3 className="font-heading text-base font-bold text-slate-900">Personal information</h3></div><div className="mt-5 grid gap-4 sm:grid-cols-2"><label className={labelClass}>Full name<input required value={name} onChange={(event) => setName(event.target.value)} className={inputClass} /></label><label className={labelClass}>Personal email<input type="email" value={personalEmail} onChange={(event) => setPersonalEmail(event.target.value)} className={inputClass} placeholder="name@example.com" /></label><label className={labelClass}>Phone number<input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} className={inputClass} placeholder="Optional contact number" /></label><label className={labelClass}>Location<input value={location} onChange={(event) => setLocation(event.target.value)} className={inputClass} placeholder="City, country" /></label></div><label className={`mt-4 block ${labelClass}`}>Short introduction<textarea value={bio} onChange={(event) => setBio(event.target.value)} rows={4} maxLength={500} className="mt-2 w-full resize-y rounded-md border border-slate-200 px-3.5 py-3 text-sm leading-6 text-slate-800 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10" placeholder="Professional introduction" /></label><div className="mt-5 max-w-3xl"><ImageSourceField title="Profile photo" value={image} name={imageName} onChange={(url, selectedName) => { setImage(url); setImageName(selectedName); }} recommendations={["Portrait: 800 × 1000 px (4:5)", "Keep the face centered in the frame."]} aspectClass="aspect-[4/5]" /></div></section>
-
-      <section className="rounded-md border border-border bg-white p-5 shadow-sm sm:p-7"><div className="flex items-center gap-2"><span className="flex size-8 items-center justify-center rounded-md bg-blue-50 text-primary"><UserRound size={16} /></span><h3 className="font-heading text-base font-bold text-slate-900">Skills and professional links</h3></div><label className={`mt-4 block ${labelClass}`}>Skills<input value={skills} onChange={(event) => setSkills(event.target.value)} className={inputClass} placeholder="e.g. React, UI design, SEO, project management" /><span className="mt-1.5 block text-[11px] font-normal text-slate-500">Use commas between skills. You can add up to 20.</span></label><div className="mt-4 grid gap-4 sm:grid-cols-2"><label className={labelClass}>LinkedIn URL<input type="url" value={linkedin} onChange={(event) => setLinkedin(event.target.value)} className={inputClass} placeholder="https://linkedin.com/in/…" /></label><label className={labelClass}>GitHub URL<input type="url" value={github} onChange={(event) => setGithub(event.target.value)} className={inputClass} placeholder="https://github.com/…" /></label><label className={labelClass}>Facebook URL<input type="url" value={facebook} onChange={(event) => setFacebook(event.target.value)} className={inputClass} placeholder="https://facebook.com/…" /></label><label className={labelClass}>Portfolio URL<input type="url" value={website} onChange={(event) => setWebsite(event.target.value)} className={inputClass} placeholder="https://yourportfolio.com" /></label></div></section>
-
-      <section className="rounded-md border border-border bg-white p-5 shadow-sm sm:p-7"><div className="flex items-center gap-2"><span className="flex size-8 items-center justify-center rounded-md bg-blue-50 text-primary"><LockKeyhole size={16} /></span><h3 className="font-heading text-base font-bold text-slate-900">Work and account access</h3></div><p className="mt-2 text-xs leading-5 text-slate-500">These settings are administrator-managed and appear as read-only information in the member’s profile.</p><div className="mt-5 grid gap-4 sm:grid-cols-2"><label className={labelClass}>Business email<input required type="email" value={businessEmail} onChange={(event) => setBusinessEmail(event.target.value)} className={inputClass} /></label><label className={labelClass}>Username<input minLength={3} value={username} onChange={(event) => setUsername(event.target.value)} className={inputClass} placeholder="Set or update username" /></label><label className={labelClass}>Role<select value={role} onChange={(event) => { const next = event.target.value as Exclude<TeamRole, "Admin">; setRole(next); if (next !== "Employee") setCanManageSite(false); }} className={inputClass}><option>Employee</option><option>Salesperson</option></select></label><label className={labelClass}>Title<input required value={title} onChange={(event) => setTitle(event.target.value)} className={inputClass} /></label><label className={labelClass}>Employment type<select value={employmentType} onChange={(event) => setEmploymentType(event.target.value as EmploymentType)} className={inputClass}>{employmentTypes.map((type) => <option key={type}>{type}</option>)}</select></label><label className={labelClass}>{member.status === "Invitation pending" ? "Invitation status" : "Employment status"}{member.status === "Invitation pending" ? <><span className={`${inputClass} flex items-center border-amber-200 bg-amber-50 font-semibold text-amber-800`}>Invitation pending</span><span className="mt-1.5 block text-[11px] font-normal text-slate-500">Employment status can be set after the member accepts the invitation.</span></> : <select value={status} onChange={(event) => setStatus(event.target.value as TeamMemberStatus)} className={inputClass}>{accountStatuses.map((item) => <option key={item}>{item}</option>)}</select>}</label></div>{role === "Employee" && <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-md border border-blue-100 bg-blue-50/50 p-4"><input type="checkbox" checked={canManageSite} onChange={(event) => setCanManageSite(event.target.checked)} className="mt-0.5 size-4 accent-blue-600" /><span><span className="block text-sm font-bold text-slate-800">Can manage the public website</span><span className="mt-1 block text-xs leading-5 text-slate-600">Allows access to website content pages and Site Settings.</span></span></label>}</section>
-
-      <section className="rounded-md border border-slate-200 bg-slate-50/80 p-5 sm:p-6"><div className="flex items-center gap-2"><span className="flex size-8 items-center justify-center rounded-md bg-white text-slate-500"><KeyRound size={16} /></span><h3 className="font-heading text-base font-bold text-slate-900">Password</h3></div><p className="mt-2 text-xs leading-5 text-slate-600">Password resets will be available after secure authentication and email delivery are connected. Passwords are never stored in this browser preview.</p><button type="button" disabled className="mt-4 inline-flex h-9 cursor-not-allowed items-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-400">Send password reset link</button></section>
-
-      {error && <p role="alert" className="rounded-md border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs font-medium text-rose-700">{error}</p>}
-      {saved && <p role="status" className="rounded-md border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-xs font-medium text-emerald-800">Member details saved in this browser preview.</p>}
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Link href="/team-management" className="inline-flex h-10 items-center justify-center rounded-md border border-slate-200 px-4 text-xs font-semibold text-slate-600 hover:bg-slate-50">Cancel</Link><button type="submit" className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white hover:bg-primary-hover"><Save size={14} />Save changes</button></div>
-      <p className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] leading-5 text-amber-900">Member details and status are saved in this browser preview only. Connect the database and authentication service before managing real accounts.</p>
-    </form>
+  const sectionTitle = (number: string, titleText: string, icon: ReactNode) => <div className="mb-5 flex items-center gap-3 border-b border-slate-200 pb-3"><span className="border-r border-slate-200 pr-3 font-heading text-base font-bold text-slate-400">{number}</span><span className="text-primary">{icon}</span><h2 className="font-heading text-base font-bold text-slate-900">{titleText}</h2></div>;
+  const leftPanel = <form id="team-member-edit-form" onSubmit={saveMember} className="space-y-7">
+    <section>{sectionTitle("01", "Personal information", <UserRound size={16} />)}<div className="grid gap-4 sm:grid-cols-2"><label className={labelClass}>Full name<input required value={name} onChange={(event) => setName(event.target.value)} className={inputClass} /></label><label className={labelClass}>Phone number<input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} className={inputClass} placeholder="Optional contact number" /></label><label className={labelClass}>Location<input value={location} onChange={(event) => setLocation(event.target.value)} className={inputClass} placeholder="City, country" /></label></div><label className={`mt-4 block ${labelClass}`}>Short introduction<textarea value={bio} onChange={(event) => setBio(event.target.value)} rows={3} maxLength={500} className="mt-2 w-full resize-y rounded-md border border-slate-200 px-3.5 py-3 text-sm leading-6 text-slate-800 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10" placeholder="Professional introduction" /></label></section>
+    <section>{sectionTitle("02", "Work and account access", <LockKeyhole size={16} />)}<div className="grid gap-4 sm:grid-cols-2"><label className={labelClass}>Business email<input required type="email" value={businessEmail} onChange={(event) => setBusinessEmail(event.target.value)} className={inputClass} /></label><label className={labelClass}>Username<input minLength={3} value={username} onChange={(event) => setUsername(event.target.value)} className={inputClass} placeholder="Set or update username" /></label><label className={labelClass}>Role<select value={role} disabled={member.role === "Admin"} onChange={(event) => { const next = event.target.value as TeamRole; setRole(next); if (next !== "Employee") setCanManageSite(false); }} className={`${inputClass} disabled:bg-slate-50 disabled:text-slate-500`}><option>Admin</option><option>Employee</option><option>Salesperson</option></select></label><label className={labelClass}>Title<input required value={title} onChange={(event) => setTitle(event.target.value)} className={inputClass} /></label>{member.role !== "Admin" && <label className={labelClass}>Employment type<select value={employmentType} onChange={(event) => setEmploymentType(event.target.value as EmploymentType)} className={inputClass}>{employmentTypes.map((type) => <option key={type}>{type}</option>)}</select></label>}<label className={labelClass}>{member.status === "Invitation pending" ? "Invitation status" : "Employment status"}{member.status === "Invitation pending" ? <span className={`${inputClass} flex items-center border-amber-200 bg-amber-50 font-semibold text-amber-800`}>Invitation pending</span> : <select value={status} onChange={(event) => setStatus(event.target.value as TeamMemberStatus)} className={inputClass}>{accountStatuses.map((item) => <option key={item}>{item}</option>)}</select>}</label></div>{role === "Employee" && <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-md border border-blue-100 bg-blue-50/50 p-4"><input type="checkbox" checked={canManageSite} onChange={(event) => setCanManageSite(event.target.checked)} className="mt-0.5 size-4 accent-blue-600" /><span><span className="block text-sm font-bold text-slate-800">Can manage the public website</span><span className="mt-1 block text-xs leading-5 text-slate-600">Allows access to website content pages and Site Settings.</span></span></label>}</section>
+    <section>{sectionTitle("03", "Skills and professional links", <UserRound size={16} />)}<label className={`block ${labelClass}`}>Skills<input value={skills} onChange={(event) => setSkills(event.target.value)} className={inputClass} placeholder="e.g. React, UI design, SEO" /></label><div className="mt-4 grid gap-4 sm:grid-cols-2"><label className={labelClass}>LinkedIn URL<input type="url" value={linkedin} onChange={(event) => setLinkedin(event.target.value)} className={inputClass} placeholder="https://linkedin.com/in/…" /></label><label className={labelClass}>GitHub URL<input type="url" value={github} onChange={(event) => setGithub(event.target.value)} className={inputClass} placeholder="https://github.com/…" /></label><label className={labelClass}>Facebook URL<input type="url" value={facebook} onChange={(event) => setFacebook(event.target.value)} className={inputClass} placeholder="https://facebook.com/…" /></label><label className={labelClass}>Portfolio URL<input type="url" value={website} onChange={(event) => setWebsite(event.target.value)} className={inputClass} placeholder="https://yourportfolio.com" /></label></div></section>
+    <section>{sectionTitle("04", "Password", <KeyRound size={16} />)}<p className="text-sm leading-6 text-slate-600">Password resets will be available after secure authentication and email delivery are connected.</p><button type="button" disabled className="mt-3 inline-flex h-9 cursor-not-allowed items-center rounded-md border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-400">Send password reset link</button></section>
+    {error && <p role="alert" className="rounded-md border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs font-medium text-rose-700">{error}</p>}{saved && <p role="status" className="rounded-md border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-xs font-medium text-emerald-800">Member details saved to the workspace database.</p>}
+  </form>;
+  const rightPanel = <div className="space-y-6">
+    <section><h2 className="font-heading text-sm font-bold text-slate-900">Publishing</h2><button type="submit" form="team-member-edit-form" className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white hover:bg-primary-hover"><Save size={14} />Save changes</button><div className="mt-4 flex items-center gap-2"><span className={`size-2 rounded-full ${member.status === "Active" ? "bg-emerald-500" : member.status === "Terminated" ? "bg-rose-500" : "bg-amber-500"}`} /><span className="text-xs font-medium text-slate-600">{member.status}</span><span className="text-xs text-slate-400">· {member.role}</span></div></section>
+    <section className="border-t border-slate-200 pt-5"><h2 className="mb-4 font-heading text-sm font-bold text-slate-900">Profile photo</h2><ImageSourceField title="Profile photo" value={image} name={imageName} onChange={(url, selectedName) => { setImage(url); setImageName(selectedName); }} recommendations={["Square: 800 × 800 px (1:1)"]} aspectClass="aspect-square" compact /></section>
+    <p className="border-t border-slate-200 pt-4 text-xs leading-5 text-slate-500">Member details are saved to the workspace database.</p>
   </div>;
+
+  return <WorkspacePageLayout icon={<UserRound size={19} />} title="Edit team member" description={`Update ${member.name}’s profile and workspace access.`} headerAction={<span className="inline-flex h-9 items-center rounded-md border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-600">{member.role} · {member.status}</span>} leftPanel={leftPanel} rightPanel={rightPanel} rightPanelLabel="Member actions" className="team-member-editor" panelPaddingClassName="p-4 sm:p-6" />;
 }

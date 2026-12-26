@@ -1,11 +1,13 @@
 "use client";
+import { dashboardFetch } from "@/features/dashboard/dashboard-cache";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { AlarmClock, ArrowDown, ArrowUp, CalendarDays, Check, CheckSquare2, ChevronDown, Circle, Clock3, Plus, Repeat2, type LucideIcon } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { AlarmClock, ArrowDown, ArrowUp, CalendarDays, Check, CheckSquare2, ChevronDown, Circle, Clock3, Plus, Repeat2, Trash2, type LucideIcon } from "lucide-react";
 import { RichContentEditor, sanitizeRichHtml } from "@/components/cms/rich-content-editor";
 import { CalendarDatePicker } from "@/components/ui/calendar-date-picker";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { WorkspacePageLayout } from "@/components/layouts/workspace-page-layout";
 import { TodoDirectoryPreview } from "@/components/todo/todo-directory-preview";
 import { getPreviewSession, type PreviewSession } from "@/features/authentication/session-preview";
@@ -73,6 +75,9 @@ function formatPickerValue(value: string, includeTime = false) {
   return new Intl.DateTimeFormat("en", includeTime ? { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric", year: "numeric" }).format(date);
 }
 
+const subscribePreviewSession = (listener: () => void) => { window.addEventListener("storage", listener); return () => window.removeEventListener("storage", listener); };
+const getPreviewSnapshot = () => JSON.stringify(getPreviewSession());
+
 export function TodoForm({ todoId }: { todoId?: string }) {
   const router = useRouter();
   const dropdownToolbarRef = useRef<HTMLDivElement>(null);
@@ -88,6 +93,8 @@ export function TodoForm({ todoId }: { todoId?: string }) {
   const [repeat, setRepeat] = useState("none");
   const [notes, setNotes] = useState("");
   const [formError, setFormError] = useState("");
+  const [removing, setRemoving] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const [existingTodo, setExistingTodo] = useState<WorkspaceRecord | null>(null);
   const [editLoaded, setEditLoaded] = useState(!todoId);
   const isDatabaseTodo = Boolean(existingTodo && !existingTodo.id.startsWith("todo-"));
@@ -104,24 +111,15 @@ export function TodoForm({ todoId }: { todoId?: string }) {
     setNotes(record.data.notes ?? "");
   }, []);
 
-  useEffect(() => {
-    setSession(getPreviewSession());
-    setSessionReady(true);
-  }, []);
 
   useEffect(() => {
     if (!todoId) return;
     let cancelled = false;
-    const localRecord = loadWorkspaceRecords("todo").find((record) => record.id === todoId);
-    if (localRecord) {
-      hydrateTodo(localRecord);
-      setEditLoaded(true);
-      return;
-    }
-    void fetch("/api/workspace-records/todo", { cache: "no-store" }).then(async (response) => {
-      const result = await response.json() as { records?: WorkspaceRecord[]; error?: string };
+    void dashboardFetch("/api/workspace-records/todo", { cache: "no-store" }).then(async (response) => {
+      const result = await response.json() as { records?: WorkspaceRecord[]; viewerEmail?: string; error?: string };
       if (!response.ok) throw new Error(result.error ?? "Could not load this todo.");
-      const record = result.records?.find((item) => item.id === todoId);
+      const legacy = result.viewerEmail ? loadWorkspaceRecords("todo").find((item) => item.id === todoId && item.ownerEmail?.toLowerCase() === result.viewerEmail?.toLowerCase()) : undefined;
+      const record = result.records?.find((item) => item.id === todoId) ?? legacy;
       if (!record) throw new Error("This todo could not be found in your list.");
       if (!cancelled) hydrateTodo(record);
     }).catch((error: unknown) => { if (!cancelled) setFormError(error instanceof Error ? error.message : "Could not load this todo."); }).finally(() => { if (!cancelled) setEditLoaded(true); });
@@ -139,6 +137,27 @@ export function TodoForm({ todoId }: { todoId?: string }) {
     document.addEventListener("pointerdown", closeDropdownsOutside);
     return () => document.removeEventListener("pointerdown", closeDropdownsOutside);
   }, []);
+
+  async function removeTodo() {
+    if (!existingTodo || removing) return;
+    setRemoving(true);
+    setFormError("");
+    try {
+      if (existingTodo.id.startsWith("todo-")) {
+        saveWorkspaceRecords("todo", loadWorkspaceRecords("todo").filter((item) => item.id !== existingTodo.id));
+      } else {
+        const response = await dashboardFetch("/api/workspace-records/todo", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: existingTodo.id }) });
+        const result = await response.json() as { error?: string };
+        if (!response.ok) throw new Error(result.error ?? "Could not remove this todo.");
+      }
+      router.push("/todo");
+      router.refresh();
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "Could not remove this todo.");
+      setRemoving(false);
+      setConfirmRemove(false);
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -167,13 +186,15 @@ export function TodoForm({ todoId }: { todoId?: string }) {
       ownerEmail: existingTodo?.ownerEmail ?? session.email,
       createdByEmail: existingTodo?.createdByEmail ?? session.email,
     };
-    if (!todoId || record.id.startsWith("todo-")) {
-      const localTodos = loadWorkspaceRecords("todo");
-      saveWorkspaceRecords("todo", todoId ? localTodos.map((item) => item.id === record.id ? record : item) : [...localTodos, record]);
-    } else {
-      const response = await fetch("/api/workspace-records/todo", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: record.id, title: record.title, priority, dueDate: resolvedDueDate, reminder, notes: data.notes }) });
+    try {
+      const legacy = Boolean(todoId && record.id.startsWith("todo-"));
+      const response = await dashboardFetch("/api/workspace-records/todo", { method: !todoId || legacy ? "POST" : "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: record.id, title: record.title, priority, dueDate: resolvedDueDate, reminder, notes: data.notes }) });
       const result = await response.json() as { error?: string };
       if (!response.ok) { setFormError(result.error ?? "Could not save changes to this todo."); return; }
+      if (legacy) saveWorkspaceRecords("todo", loadWorkspaceRecords("todo").filter((item) => item.id !== record.id));
+    } catch {
+      setFormError("Could not save this todo. Please try again.");
+      return;
     }
     router.push("/todo");
   }
@@ -192,7 +213,7 @@ export function TodoForm({ todoId }: { todoId?: string }) {
     icon={<CheckSquare2 size={18} />}
     title={todoId ? "Edit todo" : "Add new todo"}
     description={todoId ? "Update this personal reminder and its schedule." : "Add a personal reminder, choose when it should repeat, and include a note."}
-    headerAction={<span className="inline-flex w-fit whitespace-nowrap rounded-md bg-blue-50 px-3 py-1.5 text-xs font-bold text-primary">Open</span>}
+    headerAction={<span className="inline-flex w-fit whitespace-nowrap rounded-md bg-blue-50 px-3 py-1.5 text-xs font-bold text-primary">{existingTodo?.status ?? "Open"}</span>}
     leftPanelClassName="min-h-[520px] lg:min-h-[720px]"
     rightPanelLabel="Todo preview"
     leftPanel={<form onSubmit={submit} className="space-y-5">
@@ -206,7 +227,7 @@ export function TodoForm({ todoId }: { todoId?: string }) {
         <TodoDropdown label="Due at" value={dueAt} width="w-60" selectedLabel={dueAt === "pick-date" && dueDate ? formatPickerValue(dueDate) : undefined} options={[{ value: "none", label: "No due date", icon: CalendarDays }, { value: "today", label: "Today", icon: CalendarDays }, { value: "tomorrow", label: "Tomorrow", icon: CalendarDays }, { value: "next-week", label: "Next week", icon: CalendarDays }, { value: "pick-date", label: "Pick a Date", icon: CalendarDays }]} onChange={(value) => { setDueAt(value); if (["today", "tomorrow", "next-week"].includes(value)) { setDueDate(dateInputValue(dateForDayOffset(value === "today" ? 0 : value === "tomorrow" ? 1 : 7))); setActiveDatePicker(null); } else if (value === "pick-date") setActiveDatePicker("due"); else setActiveDatePicker(null); }} />
         <TodoDropdown label="Repeat" value={repeat} width="w-48" disabled={isDatabaseTodo} options={[{ value: "none", label: "Does not repeat", icon: Repeat2 }, { value: "daily", label: "Daily", icon: Repeat2 }, { value: "weekly", label: "Weekly", icon: Repeat2 }, { value: "monthly", label: "Monthly", icon: Repeat2 }, { value: "yearly", label: "Yearly", icon: Repeat2 }]} onChange={(value) => setRepeat(value)} />
         {formError && <p role="alert" className="w-full text-xs text-rose-700">{formError}</p>}
-        <div className="ml-auto flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto"><Link href="/todo" className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">Cancel</Link><button disabled={!sessionReady || !editLoaded} type="submit" className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"><Plus size={14} />{todoId ? "Save changes" : "Add todo"}</button></div>
+        <div className="ml-auto flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">{todoId && <button type="button" disabled={!existingTodo || removing} onClick={() => setConfirmRemove(true)} className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-rose-200 bg-white px-3 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-60"><Trash2 size={14} />{removing ? "Removing…" : "Remove todo"}</button>}<Link href="/todo" className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">Cancel</Link><button disabled={!sessionReady || !editLoaded || removing} type="submit" className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"><Plus size={14} />{todoId ? "Save changes" : "Add todo"}</button></div>
       </div>
       {activeDatePicker && <section aria-label={activeDatePicker === "due" ? "Choose due date" : "Choose reminder date and time"} className="mt-3 max-w-sm rounded-md border border-slate-200 bg-slate-50 p-3">
         <div className="mb-2 flex items-center justify-between"><p className="text-xs font-semibold text-slate-700">{activeDatePicker === "due" ? "Choose due date" : "Choose reminder date & time"}</p><button type="button" onClick={() => setActiveDatePicker(null)} className="text-xs font-medium text-slate-500 hover:text-slate-800">Close</button></div>
@@ -218,6 +239,7 @@ export function TodoForm({ todoId }: { todoId?: string }) {
           </div>
         </>}
       </section>}
+      <ConfirmDialog open={confirmRemove} title="Remove this todo?" description={<>“{existingTodo?.title}” will be permanently removed. This cannot be undone.</>} confirmLabel="Remove todo" busy={removing} onCancel={() => setConfirmRemove(false)} onConfirm={() => void removeTodo()} />
     </form>}
     rightPanel={<TodoDirectoryPreview todo={previewTodo} />}
   />;

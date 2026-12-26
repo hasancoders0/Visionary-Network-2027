@@ -1,6 +1,7 @@
+import { publicMetadata } from "@/lib/seo/public-seo";
 import { EditorialPage, PolicyDraftNotice } from "@/components/public/public-content-pages";
 
-export const metadata = { title: "Payment Policy" };
+export async function generateMetadata() { return publicMetadata({ path: "/payment-policy", title: "Payment Policy", description: "Read the Visionary Network payment policy." }); }
 
 export default function PaymentPolicyPage() {
   return <EditorialPage

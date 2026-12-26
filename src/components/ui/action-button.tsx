@@ -5,7 +5,7 @@ import type { ButtonHTMLAttributes, MouseEventHandler, ReactNode } from "react";
 
 export type ButtonSize = "sm" | "md" | "lg";
 export type ButtonIconPosition = "left" | "right";
-export type ButtonVariant = "liquid" | "shimmer";
+export type ButtonVariant = "solid" | "liquid" | "shimmer" | "outline";
 
 export type ActionButtonProps = {
   children: ReactNode;
@@ -19,7 +19,7 @@ export type ActionButtonProps = {
   loading?: boolean;
   disabled?: boolean;
   className?: string;
-  variant: ButtonVariant;
+  variant?: ButtonVariant;
 };
 
 const sizes: Record<ButtonSize, string> = {
@@ -40,7 +40,7 @@ export function ActionButton({
   loading = false,
   disabled = false,
   className = "",
-  variant,
+  variant = "solid",
 }: ActionButtonProps) {
   const isDisabled = disabled || loading;
   const base = [
@@ -53,10 +53,11 @@ export function ActionButton({
     fullWidth ? "w-full" : "",
     className,
   ];
-  const variantClasses =
-    variant === "liquid"
-      ? "border border-primary bg-transparent text-primary hover:text-white"
-      : "bg-primary text-white shadow-lg shadow-primary/25 hover:bg-primary-hover";
+  const variantClasses = variant === "liquid"
+    ? "border border-primary bg-transparent text-primary hover:text-white"
+    : variant === "shimmer"
+      ? "bg-primary text-white shadow-lg shadow-primary/25 hover:bg-primary-hover"
+      : variant === "outline" ? "border border-border bg-white text-slate-700 hover:bg-slate-50" : "bg-primary text-white hover:bg-primary-hover";
   const classes = base.concat(variantClasses).filter(Boolean).join(" ");
 
   const content = (
@@ -91,7 +92,7 @@ export function ActionButton({
     return <Link href={href} className={classes}>{content}</Link>;
   }
   return (
-    <button type={type} onClick={onClick} disabled={isDisabled} className={classes}>
+    <button type={type} onClick={onClick} disabled={isDisabled} aria-busy={loading} className={classes}>
       {content}
     </button>
   );

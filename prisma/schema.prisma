@@ -64,6 +64,7 @@ enum ContentStatus {
 }
 
 enum ProjectStatus {
+  IN_REVIEW
   PLANNING
   IN_PROGRESS
   REVISIONS
@@ -149,10 +150,15 @@ model User {
   role                  UserRole        @default(CLIENT)
   status                UserStatus      @default(ACTIVE)
   invitationStatus      InvitationStatus?
+  recoveryTokenHash     String?         @unique
+  recoveryExpiresAt     DateTime?       @db.Timestamptz(6)
+  recoveryRequestedAt   DateTime?       @db.Timestamptz(6)
+  passwordChangedAt     DateTime?       @db.Timestamptz(6)
   invitationTokenHash   String?         @unique
   invitationExpiresAt   DateTime?       @db.Timestamptz(6)
   invitationAcceptedAt  DateTime?       @db.Timestamptz(6)
   invitedById           String?         @db.Uuid
+  preferredNotificationHour Int @default(9)
   activeExtensionSessionId String?       @db.Uuid
   activeExtensionSessionExpiresAt DateTime? @db.Timestamptz(6)
   createdAt             DateTime        @default(now()) @db.Timestamptz(6)
@@ -195,10 +201,13 @@ model User {
 model AdminProfile {
   userId             String   @id @db.Uuid
   name               String?
+  personalEmail      String?
   image              String?  @db.Text
   businessEmail      String?  @unique
   title              String?
   canManageSite      Boolean  @default(true)
+  followUpChannel    FollowUpChannel @default(EMAIL)
+  whatsappLink       String?         @db.Text
   phone              String?
   location           String?
   bio                String?  @db.Text
@@ -223,11 +232,14 @@ model AdminProfile {
 model EmployeeProfile {
   userId             String          @id @db.Uuid
   name               String?
+  personalEmail      String?
   image              String?         @db.Text
   businessEmail      String?         @unique
   title              String?
   employmentType     EmploymentType?
   canManageSite      Boolean         @default(false)
+  followUpChannel    FollowUpChannel @default(EMAIL)
+  whatsappLink       String?         @db.Text
   phone              String?
   location           String?
   bio                String?         @db.Text
@@ -252,6 +264,7 @@ model EmployeeProfile {
 model SalespersonProfile {
   userId             String          @id @db.Uuid
   name               String?
+  personalEmail      String?
   image              String?         @db.Text
   businessEmail      String?         @unique
   title              String?
@@ -292,12 +305,14 @@ model ClientProfile {
   source             String?
   registrationStatus ClientRegistrationStatus @default(UNREGISTERED)
   whatsappNumber     String?
+  profilePreferences Json?                    @db.JsonB
   whatsappConsentAt  DateTime?                @db.Timestamptz(6)
   createdAt          DateTime                 @default(now()) @db.Timestamptz(6)
   updatedAt          DateTime                 @updatedAt @db.Timestamptz(6)
 
   user                  User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
   projects              Project[]
+  sharedInvoices        ProjectInvoice[] @relation("SharedClientInvoices")
   tasksAssigned         Task[]        @relation("TaskClientAssignee")
   leadsConverted        Lead[]        @relation("LeadConvertedClient")
   opportunities         Opportunity[] @relation("OpportunityClient")
@@ -311,6 +326,9 @@ model ClientProfile {
 model SiteSettings {
   id                    String   @id @default("default")
   siteTitle             String
+  logoUrl               String?
+  faviconUrl            String?
+  openGraphImageUrl     String?
   tagline               String?
   defaultSeoTitle       String?
   defaultSeoDescription String?  @db.Text
@@ -358,6 +376,7 @@ model Service {
   metaTitle       String?
   metaDescription String?       @db.Text
   primaryKeyword  String?
+  featured        Boolean       @default(false)
   status          ContentStatus @default(DRAFT)
   publishedAt     DateTime?     @db.Timestamptz(6)
   createdAt       DateTime      @default(now()) @db.Timestamptz(6)
@@ -556,6 +575,9 @@ model Opportunity {
   estimatedValue    Decimal          @db.Decimal(12, 2)
   currency          CurrencyCode     @default(USD)
   stage             OpportunityStage @default(DISCOVERY)
+  reopenAt          DateTime?        @db.Timestamptz(6)
+  reopenDates       Json?            @db.JsonB
+  reopenNote        String?          @db.Text
   notesHtml         String?          @db.Text
   createdAt         DateTime         @default(now()) @db.Timestamptz(6)
   updatedAt         DateTime         @updatedAt @db.Timestamptz(6)
@@ -569,6 +591,7 @@ model Opportunity {
   followUps       FollowUp[]
   project         Project?
 
+  @@index([reopenAt])
   @@index([ownerId, stage])
   @@index([leadId])
   @@index([clientId])
@@ -587,11 +610,14 @@ model Project {
   status              ProjectStatus @default(PLANNING)
   budgetType          BudgetType  @default(NO_BUDGET)
   budgetAmount        Decimal?    @db.Decimal(12, 2)
+  billingTerms        Json?       @db.JsonB
   currency            CurrencyCode?
   startDate           DateTime?   @db.Date
   completionDate      DateTime?   @db.Date
   completedAt         DateTime?   @db.Timestamptz(6)
   gitRepoUrl          String?     @db.Text
+  reviewFeedback      String?     @db.Text
+  revisionRequestedAt DateTime?   @db.Timestamptz(6)
   briefHtml           String?     @db.Text
   teamMemberIds       String[]    @default([])
   totalWorkSeconds   Int         @default(0)
@@ -604,6 +630,7 @@ model Project {
   service       Service?      @relation(fields: [serviceId], references: [id], onDelete: SetNull)
   createdBy     User          @relation("ProjectCreator", fields: [createdById], references: [id], onDelete: Restrict)
   opportunity   Opportunity?  @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  invoices      ProjectInvoice[]
   tasks         Task[]
   followUps     FollowUp[]
   assignments   ProjectAssignment[]
@@ -852,3 +879,84 @@ model FollowUp {
   @@index([opportunityId])
 }
 
+
+model ProjectInquiry {
+  id              String   @id @default(uuid()) @db.Uuid
+  name            String
+  email           String
+  company         String   @default("")
+  kind            String
+  itemName        String
+  slug            String   @default("")
+  packageDetails  Json?    @db.JsonB
+  timeline        String   @default("")
+  budget          String   @default("")
+  brief           String   @db.Text
+  contactMethod   String
+  whatsappNumber  String   @default("")
+  consentAt       DateTime @db.Timestamptz(6)
+  status          String   @default("New")
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(6)
+
+  @@index([status, createdAt])
+}
+
+model InquiryRateWindow {
+  key         String   @id
+  windowStart DateTime @db.Timestamptz(6)
+  count       Int
+  updatedAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([updatedAt])
+}
+
+model ProjectInvoice {
+  id            String   @id @default(uuid()) @db.Uuid
+  number        Int      @unique @default(autoincrement())
+  projectId     String?  @db.Uuid
+  sharedClientId String? @db.Uuid
+  sharedAt       DateTime? @db.Timestamptz(6)
+  description   String
+  snapshot      Json?
+  items         Json?
+  billingMeta   Json?    @db.JsonB
+  amount        Decimal  @db.Decimal(12, 2)
+  currency      CurrencyCode
+  issuedAt      DateTime @default(now()) @db.Timestamptz(6)
+  dueAt         DateTime @db.Date
+  project       Project? @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  sharedClient  ClientProfile? @relation("SharedClientInvoices", fields: [sharedClientId], references: [id], onDelete: SetNull)
+  payments      InvoicePayment[]
+
+  @@index([projectId, issuedAt])
+  @@index([sharedClientId])
+}
+
+model InvoicePayment {
+  id          String   @id @default(uuid()) @db.Uuid
+  invoiceId   String   @db.Uuid
+  amount      Decimal  @db.Decimal(12, 2)
+  receivedAt  DateTime @db.Date
+  reference   String?
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  invoice     ProjectInvoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  @@index([invoiceId])
+}
+
+model SystemSettings {
+  id              String   @id @default("default")
+  timezone        String   @default("Asia/Dhaka")
+  dateFormat      String   @default("DD/MM/YYYY")
+  defaultCurrency String   @default("USD")
+  senderName      String   @default("Visionary Network Workspace")
+  senderEmail     String?
+  updatedAt       DateTime @updatedAt @db.Timestamptz(6)
+}
+
+model MediaAsset {
+  path      String   @id
+  alt       String   @default("")
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+}

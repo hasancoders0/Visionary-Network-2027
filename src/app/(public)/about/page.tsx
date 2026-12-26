@@ -1,8 +1,9 @@
+import { publicMetadata } from "@/lib/seo/public-seo";
 import Link from "next/link";
 import { ArrowRight, Code2, Compass, Layers3, Search } from "lucide-react";
 import { PublicContentHero, SimpleContactPanel } from "@/components/public/public-content-pages";
 
-export const metadata = { title: "About" };
+export async function generateMetadata() { return publicMetadata({ path: "/about", title: "About", description: "Learn about Visionary Network, our digital services, team and approach." }); }
 
 const principles = [
   { icon: Compass, title: "Begin with the goal", text: "We first understand the business need, the people it affects, and what a useful result would look like." },

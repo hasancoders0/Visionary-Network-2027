@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/features/dashboard/dashboard-cache";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Database, RefreshCw, Search } from "lucide-react";
@@ -15,10 +16,8 @@ export function DatabaseRecordExplorer() {
   const [loading, setLoading] = useState(true);
 
   const loadTables = useCallback(async () => {
-    setLoading(true);
-    setError("");
     try {
-      const response = await fetch("/api/admin/database-records", { cache: "no-store" });
+      const response = await dashboardFetch("/api/admin/database-records", { cache: "no-store" });
       const result = await response.json() as { tables?: TableData[]; error?: string };
       if (!response.ok) throw new Error(result.error ?? "Could not load database records.");
       const nextTables = result.tables ?? [];
@@ -31,7 +30,10 @@ export function DatabaseRecordExplorer() {
     }
   }, []);
 
-  useEffect(() => { void loadTables(); }, [loadTables]);
+  useEffect(() => {
+    const initial = window.setTimeout(() => void loadTables(), 0);
+    return () => window.clearTimeout(initial);
+  }, [loadTables]);
 
   const activeTable = tables.find((table) => table.name === selected);
   const visibleRows = useMemo(() => (activeTable?.rows ?? []).filter((row) => JSON.stringify(row).toLowerCase().includes(search.trim().toLowerCase())), [activeTable, search]);
@@ -41,7 +43,7 @@ export function DatabaseRecordExplorer() {
     <section className="rounded-md border border-border bg-white p-5 shadow-sm sm:p-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3"><span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-blue-50 text-primary"><Database size={20}/></span><div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-primary">Database review</p><h1 className="mt-1 font-heading text-2xl font-extrabold text-slate-950">Database records</h1><p className="mt-1 text-sm leading-5 text-slate-500">Review the seeded and saved records across the project tables.</p></div></div>
-        <button type="button" onClick={() => void loadTables()} disabled={loading} className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"><RefreshCw size={14} className={loading ? "animate-spin" : ""}/>Refresh records</button>
+        <button type="button" onClick={() => { setLoading(true); setError(""); void loadTables(); }} disabled={loading} className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"><RefreshCw size={14} className={loading ? "animate-spin" : ""}/>Refresh records</button>
       </div>
       <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4"><div className="rounded-md border border-slate-100 bg-slate-50 p-3"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tables</p><p className="mt-1 text-xl font-bold text-slate-900">{tables.length}</p></div><div className="rounded-md border border-slate-100 bg-slate-50 p-3"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Records</p><p className="mt-1 text-xl font-bold text-slate-900">{totalRecords}</p></div><div className="rounded-md border border-slate-100 bg-slate-50 p-3"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tables loaded</p><p className="mt-1 text-xl font-bold text-slate-900">All rows</p></div><div className="rounded-md border border-emerald-100 bg-emerald-50 p-3"><p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Access</p><p className="mt-1 text-sm font-bold text-emerald-900">Administrator</p></div></div>
     </section>

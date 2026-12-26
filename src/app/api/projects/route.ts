@@ -1,3 +1,4 @@
+import { billingTermsSchema, validProjectBilling } from "@/features/billing/types";
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/features/authentication/server-session";
 import { getPrismaClient } from "@/lib/database/prisma";
@@ -15,6 +16,8 @@ export async function POST(request: Request) {
     if (user.role !== "ADMIN") return NextResponse.json({ error: "Only an administrator can create a project." }, { status: 403 });
 
     const body = await request.json() as Record<string, unknown>;
+    const terms = billingTermsSchema.safeParse(body.billingTerms);
+    if (body.billingTerms != null && !terms.success) return NextResponse.json({ error: "Check billing terms." }, { status: 400 });
     const name = typeof body.name === "string" ? body.name.trim() : "";
     const clientName = typeof body.clientName === "string" ? body.clientName.trim() : "";
     const clientEmail = typeof body.clientEmail === "string" ? body.clientEmail.trim().toLowerCase() : "";
@@ -37,6 +40,7 @@ export async function POST(request: Request) {
     if (completionDate && completionDate < startDate) return NextResponse.json({ error: "The completion date cannot be earlier than the start date." }, { status: 400 });
     const amount = budgetType === "NO_BUDGET" ? null : Number(budget);
     if (budgetType !== "NO_BUDGET" && (!Number.isFinite(amount) || amount! <= 0 || !currency)) return NextResponse.json({ error: "Enter a valid budget amount and currency." }, { status: 400 });
+    if (terms.success && !validProjectBilling(terms.data, amount, budgetType)) return NextResponse.json({ error: "Check the billing type, rates, advance and milestones." }, { status: 400 });
 
     const prisma = getPrismaClient();
     const record = await prisma.$transaction(async (transaction) => {
@@ -54,8 +58,9 @@ export async function POST(request: Request) {
           serviceTypeSnapshot: serviceType || null,
           status: status as "PLANNING" | "IN_PROGRESS" | "REVISIONS" | "ON_HOLD" | "COMPLETED" | "CANCELLED",
           budgetType: budgetType as "FIXED_PRICE" | "HOURLY" | "RETAINER" | "NO_BUDGET",
+          ...(terms.success ? { billingTerms: terms.data } : {}),
           budgetAmount: amount === null ? null : amount,
-          currency: currency as "USD" | "EUR" | "GBP" | "BDT" | "AED" | null,
+          currency: budgetType === "NO_BUDGET" ? null : currency as "USD" | "EUR" | "GBP" | "BDT" | "AED" | null,
           startDate,
           completionDate,
           completedAt: status === "COMPLETED" ? new Date() : null,
@@ -83,6 +88,8 @@ export async function PUT(request: Request) {
     if (user.role !== "ADMIN") return NextResponse.json({ error: "Only an administrator can edit a project." }, { status: 403 });
 
     const body = await request.json() as Record<string, unknown>;
+    const terms = billingTermsSchema.safeParse(body.billingTerms);
+    if (body.billingTerms != null && !terms.success) return NextResponse.json({ error: "Check billing terms." }, { status: 400 });
     const id = typeof body.id === "string" ? body.id : "";
     const name = typeof body.name === "string" ? body.name.trim() : "";
     const clientName = typeof body.clientName === "string" ? body.clientName.trim() : "";
@@ -106,11 +113,12 @@ export async function PUT(request: Request) {
     if (completionDate && completionDate < startDate) return NextResponse.json({ error: "The completion date cannot be earlier than the start date." }, { status: 400 });
     const amount = budgetType === "NO_BUDGET" ? null : Number(budget);
     if (budgetType !== "NO_BUDGET" && (!Number.isFinite(amount) || amount! <= 0 || !currency)) return NextResponse.json({ error: "Enter a valid budget amount and currency." }, { status: 400 });
+    if (terms.success && !validProjectBilling(terms.data, amount, budgetType)) return NextResponse.json({ error: "Check the billing type, rates, advance and milestones." }, { status: 400 });
 
     const prisma = getPrismaClient();
     const updated = await prisma.$transaction(async (transaction) => {
-      const current = await transaction.project.findUnique({ where: { id }, select: { id: true, status: true, completedAt: true } });
-      if (!current) throw new Error("PROJECT_NOT_FOUND");
+      const current = await transaction.project.findUnique({ where: { id }, select: { id: true, status: true, completedAt: true, revisionRequestedAt: true } });
+      if (!current) throw new Error("PROJECT_NOT_FOUND"); if (current.status === "IN_REVIEW" && (current.revisionRequestedAt || status !== "PLANNING" || !teamMemberIds.length)) throw new Error("REVIEW_REQUIRED");
       const team = await transaction.user.findMany({ where: { id: { in: teamMemberIds }, role: { in: ["ADMIN", "EMPLOYEE", "SALESPERSON"] }, status: "ACTIVE" }, select: { id: true } });
       if (team.length !== teamMemberIds.length) throw new Error("TEAM_MEMBERS_UNAVAILABLE");
       let client = await transaction.clientProfile.findUnique({ where: { email: clientEmail }, select: { id: true } });
@@ -134,8 +142,9 @@ export async function PUT(request: Request) {
           serviceTypeSnapshot: serviceType || null,
           status: status as "PLANNING" | "IN_PROGRESS" | "REVISIONS" | "ON_HOLD" | "COMPLETED" | "CANCELLED",
           budgetType: budgetType as "FIXED_PRICE" | "HOURLY" | "RETAINER" | "NO_BUDGET",
+          ...(terms.success ? { billingTerms: terms.data } : {}),
           budgetAmount: amount === null ? null : amount,
-          currency: currency as "USD" | "EUR" | "GBP" | "BDT" | "AED" | null,
+          currency: budgetType === "NO_BUDGET" ? null : currency as "USD" | "EUR" | "GBP" | "BDT" | "AED" | null,
           startDate,
           completionDate,
           completedAt,
@@ -152,6 +161,6 @@ export async function PUT(request: Request) {
     if (error instanceof Error && error.message === "PROJECT_NOT_FOUND") return NextResponse.json({ error: "This project could not be found." }, { status: 404 });
     const message = error instanceof Error ? error.message : "Could not update this project in the database.";
     console.error("[projects] Could not update project:", error);
-    return NextResponse.json({ error: message === "TEAM_MEMBERS_UNAVAILABLE" ? "One or more selected team members are unavailable." : "Could not update this project in the database." }, { status: 503 });
+    return NextResponse.json({ error: message === "REVIEW_REQUIRED" ? "Approve the request as Planning and assign at least one team member." : message === "TEAM_MEMBERS_UNAVAILABLE" ? "One or more selected team members are unavailable." : "Could not update this project in the database." }, { status: 503 });
   }
 }

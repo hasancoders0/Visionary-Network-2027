@@ -1,7 +1,7 @@
-import { CmsRecordEditorForm } from "@/components/cms/cms-record-editor-form";
+import { ProductEditorForm } from "@/components/cms/product-editor-form";
 
 export const metadata = { title: "Create Product" };
 
 export default function NewRecordPage() {
-  return <CmsRecordEditorForm kind="product" />;
+  return <ProductEditorForm />;
 }

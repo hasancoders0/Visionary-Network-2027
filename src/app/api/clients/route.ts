@@ -34,7 +34,9 @@ export async function GET() {
       accountEmail: account.email,
     }));
 
-    return NextResponse.json({ clients }, { headers: { "Cache-Control": "no-store" } });
+    const unregistered = await getPrismaClient().clientProfile.findMany({ where: { userId: null }, orderBy: { fullName: "asc" } });
+    const contacts = unregistered.map((profile) => ({ id: profile.id, userStatus: "UNREGISTERED", fullName: profile.fullName, email: profile.email, companyName: profile.companyName, phone: profile.phone, location: profile.location, source: profile.source, whatsappNumber: profile.whatsappNumber, registrationStatus: profile.registrationStatus, createdAt: profile.createdAt.toISOString(), accountEmail: null }));
+    return NextResponse.json({ clients: [...clients, ...contacts] }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("[clients/list] Could not load client accounts:", error);
     return NextResponse.json({ error: "Could not load the client directory from the database." }, { status: 503 });

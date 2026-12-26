@@ -1,5 +1,3 @@
-import { demoAccounts } from "@/features/authentication/demo-accounts";
-
 export type TeamRole = "Admin" | "Employee" | "Salesperson";
 export type TeamMemberStatus = "Active" | "Invitation pending" | "On leave" | "Terminated";
 export type FollowUpChannel = "email" | "whatsapp";
@@ -34,20 +32,7 @@ export type TeamMemberRecord = {
 
 export const TEAM_MEMBERS_STORAGE_KEY = "visionary-team-preview";
 
-export const initialTeamMembers: TeamMemberRecord[] = demoAccounts
-  .filter((account) => account.role === "admin" || account.role === "employee" || account.role === "salesperson")
-  .map((account) => ({
-    id: `demo-${account.role}`,
-    name: account.name,
-    title: account.jobTitle,
-    email: account.email,
-    role: account.role === "admin" ? "Admin" : account.role === "employee" ? "Employee" : "Salesperson",
-    employmentType: account.role === "admin" ? undefined : "Full-time",
-    canManageSite: account.role === "admin",
-    publicProfile: false,
-    profileComplete: true,
-    status: "Active",
-  }));
+export const initialTeamMembers: TeamMemberRecord[] = [];
 
 export function loadTeamMembers(): TeamMemberRecord[] {
   if (typeof window === "undefined") return initialTeamMembers;

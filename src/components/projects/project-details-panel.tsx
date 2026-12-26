@@ -5,6 +5,7 @@ import { ProjectCountdownTimer } from "@/components/projects/project-countdown-t
 import type { WorkspaceRecord } from "@/features/dashboard/workspace-preview-store";
 import type { ProjectWorkDiarySummary } from "@/components/work-diary/types";
 import { isHttpUrl, parseProjectAssets, parseProjectTeam } from "@/features/projects/project-display-data";
+import { billingTermsSchema, projectBillingLabels, type ProjectBillingType } from "@/features/billing/types";
 
 function Detail({ label, value }: { label: string; value?: string }) {
   if (!value) return null;
@@ -22,11 +23,21 @@ export function ProjectDetailsPanel({ project, showViewProjectButton = false, ed
   const teamMembers = parseProjectTeam(data.teamMembers);
   const assets = parseProjectAssets(data.assets);
   const githubUrl = isHttpUrl(data.githubUrl) ? data.githubUrl : "";
-  const budget = data.budget ? `${data.budget} ${data.currency ?? ""}`.trim() : "No budget set";
+  const billingType = data.billingType && data.billingType in projectBillingLabels ? data.billingType as ProjectBillingType : null;
+  const unit = billingType === "HOURLY" ? " / hour" : billingType === "MONTHLY" ? " / month" : billingType === "WEEKLY" ? " / week" : "";
+  const budget = data.budget ? `${data.budget} ${data.currency ?? ""}`.trim() + unit : "No budget set";
+  const terms = (() => {
+    try { const result = billingTermsSchema.safeParse(JSON.parse(data.billingTerms || "null")); return result.success ? result.data : null; }
+    catch { return null; }
+  })();
   const projectHref = `/projects/${encodeURIComponent(data.projectSlug || project.id)}`;
 
-  return <div className="flex h-full min-w-0 flex-col">
+  return <div className="flex min-w-0 flex-col">
     <div className="space-y-6">
+      <div className="flex items-center justify-between gap-3 border-b border-slate-200 pb-4">
+        <h2 className="text-sm font-bold text-slate-900">Project status</h2>
+        <span className="whitespace-nowrap rounded-md bg-blue-50 px-3 py-1.5 text-xs font-bold text-primary">{project.status}</span>
+      </div>
       <ProjectCountdownTimer
         startDate={data.startDate}
         completionDate={data.completionDate}
@@ -34,15 +45,25 @@ export function ProjectDetailsPanel({ project, showViewProjectButton = false, ed
         status={project.status}
         showTimezone={!showViewProjectButton}
         headerAction={showViewProjectButton ? <Link href={projectHref} aria-label="Open project" title="Open project" className="inline-flex size-8 items-center justify-center rounded-md border border-slate-200 text-slate-500 transition hover:border-blue-200 hover:bg-blue-50 hover:text-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"><ExternalLink size={15} /></Link> : undefined}
-        trailingAction={editHref ? <Link href={editHref} aria-label="Edit project" title="Edit project" className="inline-flex size-9 items-center justify-center rounded-md border border-slate-200 text-slate-500 transition hover:border-blue-200 hover:bg-blue-50 hover:text-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"><Pencil size={15} /></Link> : undefined}
+        trailingAction={editHref ? <Link href={editHref} aria-label="Edit project dates" title="Edit project dates" className="inline-flex size-9 items-center justify-center rounded-md border border-slate-200 text-slate-500 transition hover:border-blue-200 hover:bg-blue-50 hover:text-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"><Pencil size={15} /></Link> : undefined}
       />
 
       <div className="grid gap-x-5 gap-y-5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
         <Detail label="Start date" value={data.startDate} />
         <Detail label="Complete date" value={data.completionDate} />
-        {data.budgetType && <Detail label="Budget type" value={data.budgetType} />}
+        {data.budgetType && <Detail label="Billing type" value={billingType ? projectBillingLabels[billingType] : data.budgetType} />}
         {data.budgetType && <Detail label="Budget" value={budget} />}
       </div>
+      {terms && billingType && billingType !== "NONE" && <div className="space-y-3 border-t border-slate-200 pt-5">
+        <h2 className="text-sm font-bold text-slate-900">Billing information</h2>
+        {terms.reportedReceived && <Detail label="Reported received" value={`${data.currency} ${terms.reportedReceived}`}/>}
+        {billingType === "FULL" && <Detail label="Payment timing" value={terms.schedule === "UPFRONT" ? "Upfront" : "On completion"}/>}
+        {billingType === "MILESTONE" && terms.milestones?.map((m, i) => <div key={i} className="rounded-md bg-slate-50 p-3 text-xs">
+          <p className="font-semibold">{m.name} · {data.currency} {m.amount}</p>
+          <p className="mt-1 text-slate-500">{[m.status?.replaceAll("_", " "), m.due].filter(Boolean).join(" · ")}</p>
+        </div>)}
+        {terms.notes && <Detail label="Billing notes" value={terms.notes}/>}
+      </div>}
 
       {workDiarySummary !== undefined && <div className="border-t border-slate-200 pt-5">
         <h2 className="text-sm font-bold text-slate-900">Project work time</h2>
@@ -65,5 +86,6 @@ export function ProjectDetailsPanel({ project, showViewProjectButton = false, ed
     </div>
 
     {showViewProjectButton && <div className="mt-auto border-t border-slate-200 pt-5"><Link href={projectHref} className="inline-flex h-10 w-full items-center justify-center rounded-md bg-primary px-4 text-xs font-bold text-white transition hover:bg-primary-hover">View project</Link></div>}
+    {editHref && <div className="mt-auto border-t border-slate-200 pt-5"><Link href={editHref} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white transition hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"><Pencil size={15}/>{project.status === "In Review" ? "Review and approve" : "Edit project"}</Link></div>}
   </div>;
 }

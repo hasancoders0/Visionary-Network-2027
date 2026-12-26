@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/features/dashboard/dashboard-cache";
 
 import { useEffect, useState } from "react";
 import { Building2, MapPin, UserRound } from "lucide-react";
@@ -34,7 +35,7 @@ export function ClientDetailPage({ clientId }: { clientId: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    void fetch(`/api/clients/${encodeURIComponent(clientId)}`, { cache: "no-store" })
+    void dashboardFetch(`/api/clients/${encodeURIComponent(clientId)}`, { cache: "no-store" })
       .then(async (response) => {
         const result = await response.json() as { client?: ClientRecord; error?: string };
         if (!response.ok || !result.client) throw new Error(result.error ?? "Could not load this client.");

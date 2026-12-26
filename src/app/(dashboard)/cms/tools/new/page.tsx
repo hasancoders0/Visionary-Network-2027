@@ -1,7 +1,7 @@
-import { CmsRecordEditorForm } from "@/components/cms/cms-record-editor-form";
+import { CatalogEditorForm } from "@/components/cms/catalog-editor-form";
 
-export const metadata = { title: "Add Tool Card" };
+export const metadata = { title: "New Tool" };
 
 export default function NewRecordPage() {
-  return <CmsRecordEditorForm kind="tool" />;
+  return <CatalogEditorForm kind="tools"/>;
 }

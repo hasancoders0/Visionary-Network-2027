@@ -1,7 +1,7 @@
-import { CmsRecordEditorForm } from "@/components/cms/cms-record-editor-form";
+import { CatalogEditorForm } from "@/components/cms/catalog-editor-form";
 
-export const metadata = { title: "Create Service Area" };
+export const metadata = { title: "New Service Area" };
 
 export default function NewRecordPage() {
-  return <CmsRecordEditorForm kind="service-area" />;
+  return <CatalogEditorForm kind="service-areas"/>;
 }

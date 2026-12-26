@@ -9,6 +9,10 @@
   </head>
   <body>
     <main class="app">
+      <div class="workspace-heading">
+        <span class="workspace-icon" aria-hidden="true"><img src="icons/icon-32.png" alt="" /></span>
+        <div><strong>Time tracker</strong><span>Visionary Network</span></div>
+      </div>
       <header class="topline" id="accountHeader" hidden>
         <div class="profile-summary">
           <span class="avatar-fallback" id="userInitials" aria-hidden="true"></span>
@@ -34,6 +38,7 @@
         <p class="login-note">Your password is sent to your app server for verification and is not saved here.</p>
       </section>
       <div class="message" id="message" role="status" aria-live="polite"></div>
+      <div class="sync-alert" id="syncAlert" role="alert" hidden></div>
 
       <div id="trackerView" hidden>
         <section id="projectListView" class="project-list-view">

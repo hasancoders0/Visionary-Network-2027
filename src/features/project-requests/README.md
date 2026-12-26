@@ -1,7 +1,13 @@
 # Project requests
 
-Public service/product enquiry intake, preview persistence, review status, and conversion into a lead or project belong here.
+The public form at `/project-request` submits to `POST /api/inquiries`. Service and product links can prefill the form. The server validates contact details, request information, consent and WhatsApp numbers before saving to PostgreSQL.
 
-The shared public form lives at `/project-request`. Service and product CTAs pass their type, name, and slug to prefill the form. It collects contact details, a short brief, optional budget/timeline, contact preference, and consent. Email is the default; choosing WhatsApp requires a WhatsApp number with country code.
+Administrators can review inquiries and update their status at `/inquiries`. The header notification link shows the number of new inquiries and opens the New filter. Notifications refresh on navigation, window focus and every minute. Email and WhatsApp links open the administrator's chosen communication app. No automatic outbound messages are sent.
 
-The current browser preview saves records to local storage. The Admin Project Requests page can review and update statuses, and provides manual email/WhatsApp links. No external submission, payment, email, or WhatsApp automation is connected. Replace local storage with server-side validation and database persistence before production, then add notification delivery, consent-aware messaging, retention, and conversion to a lead/project.
+Apply the Prisma migrations and generate the client when deploying. Browser-only preview records from the previous implementation are not migrated automatically.
+
+## Spam protection
+
+The public form includes a hidden honeypot. The API uses an atomic PostgreSQL fixed-window counter and returns HTTP 429 after the limit. No external CAPTCHA service is required.
+
+By default, the limiter uses a shared limit of 60 submissions per 10 minutes. Set `TRUST_PROXY_HEADERS=true` only when your trusted reverse proxy overwrites incoming `X-Forwarded-For` headers. With that setting, each address receives 5 attempts per 10 minutes. Addresses are HMAC-hashed using `AUTH_SECRET`. Periodically remove rate-window rows older than 24 hours as part of database maintenance.

@@ -11,26 +11,7 @@ type PublicPageHeroProps = {
 };
 
 export function PublicPageHero({ eyebrow, title, description, visual }: PublicPageHeroProps) {
-  return (
-    <section className="relative isolate overflow-hidden border-b border-border/70 bg-gradient-to-br from-white via-[#F8FBFF] to-[#F0FBF8]">
-      <div className="pointer-events-none absolute -left-36 top-12 -z-10 size-[26rem] rounded-full bg-blue-200/35 blur-3xl" />
-      <div className="pointer-events-none absolute -right-24 top-0 -z-10 size-[25rem] rounded-full bg-emerald-100/70 blur-3xl" />
-      <div className="mx-auto grid max-w-7xl gap-12 px-5 py-16 sm:px-8 sm:py-20 lg:grid-cols-[1fr_.72fr] lg:items-center lg:px-10 lg:py-24">
-        <div className="max-w-3xl">
-          <p className="inline-flex items-center gap-2 rounded-full border border-blue-100 bg-white/90 px-3.5 py-2 text-xs font-bold uppercase tracking-[.16em] text-primary shadow-sm">
-            <Sparkles size={14} className="text-success" aria-hidden="true" /> {eyebrow}
-          </p>
-          <h1 className="mt-6 font-heading text-4xl font-extrabold leading-[1.08] tracking-tight text-slate-950 sm:text-5xl lg:text-6xl">{title}</h1>
-          <p className="mt-5 max-w-2xl text-base leading-7 text-foreground-muted sm:text-lg sm:leading-8">{description}</p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <ShimmerButton href="/project-request" icon={<ArrowUpRight size={16} aria-hidden="true" />}>Start a project</ShimmerButton>
-            <LiquidButton href="/services">Explore services</LiquidButton>
-          </div>
-        </div>
-        {visual && <div className="relative mx-auto w-full max-w-md">{visual}</div>}
-      </div>
-    </section>
-  );
+  return <section className="relative isolate overflow-hidden border-b border-border bg-[#f5f8fc]"><div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_82%_24%,rgba(191,219,254,0.48),transparent_34%),linear-gradient(120deg,#f8fafc_0%,#f1f6fd_58%,#f8fafc_100%)]"/><div aria-hidden="true" className="home-grid pointer-events-none absolute inset-0 -z-10 opacity-20"/><div className="mx-auto grid max-w-7xl gap-10 px-5 py-12 sm:px-8 sm:py-16 lg:grid-cols-[1fr_.72fr] lg:items-center lg:px-10 lg:py-20"><div className="max-w-3xl"><p className="text-[11px] font-bold uppercase tracking-[.15em] text-primary">{eyebrow}</p><h1 className="mt-3 font-heading text-4xl font-bold leading-[1.1] tracking-tight text-slate-950 sm:text-5xl lg:text-[3.5rem]">{title}</h1><p className="mt-4 max-w-2xl text-base leading-7 text-slate-600 sm:text-lg">{description}</p><div className="mt-6"><ShimmerButton href="/project-request" icon={<ArrowUpRight size={16}/>}>Start a project</ShimmerButton></div></div>{visual && <div className="relative mx-auto w-full max-w-md">{visual}</div>}</div></section>;
 }
 
 type SectionHeadingProps = {
@@ -55,12 +36,12 @@ export function SectionHeading({ eyebrow, title, description, align = "left", da
 export function ClosingCallout({ title, description }: { title: string; description: string }) {
   return (
     <section className="px-5 py-16 sm:px-8 lg:px-10 lg:py-20">
-      <div className="relative mx-auto max-w-7xl overflow-hidden rounded-md bg-slate-950 px-6 py-10 text-white sm:px-10 sm:py-14 lg:px-14">
+      <div className="relative mx-auto max-w-7xl overflow-hidden rounded-md bg-[#10253e] px-6 py-10 text-white sm:px-10 sm:py-14 lg:px-14">
         <div className="pointer-events-none absolute -right-10 -top-28 size-80 rounded-full bg-blue-500/25 blur-3xl" />
         <div className="pointer-events-none absolute bottom-[-9rem] right-1/3 size-72 rounded-full bg-emerald-500/15 blur-3xl" />
         <div className="relative flex flex-col gap-7 md:flex-row md:items-end md:justify-between">
           <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-[.2em] text-emerald-300">Let’s build something useful</p>
+            <p className="text-xs font-bold uppercase tracking-[.2em] text-emerald-300">Visionary Network</p>
             <h2 className="mt-3 font-heading text-3xl font-extrabold tracking-tight sm:text-4xl">{title}</h2>
             <p className="mt-4 max-w-xl text-sm leading-6 text-slate-300 sm:text-base">{description}</p>
           </div>

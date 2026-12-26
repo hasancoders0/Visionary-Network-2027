@@ -1,7 +1,7 @@
+import type { SiteSettingsView } from "@/lib/site/settings";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { ShimmerButton } from "@/components/ui/shimmer-button";
 
 const navigation = {
   Explore: [
@@ -29,17 +29,18 @@ const navigation = {
   ],
 };
 
-export function SiteFooter() {
+export function SiteFooter({ settings }: { settings: SiteSettingsView }) {
   return (
-    <footer className="bg-gradient-to-br from-slate-950 via-[#071126] to-slate-950 text-white">
+    <footer className="bg-[#10253e] text-white">
       <div className="mx-auto max-w-7xl px-5 pb-7 pt-14 sm:px-8 lg:px-10 lg:pt-16">
         <div className="grid gap-x-10 gap-y-10 border-b border-white/10 pb-10 sm:grid-cols-2 xl:grid-cols-[1.5fr_repeat(4,minmax(0,1fr))] xl:gap-x-8">
           <div className="max-w-sm">
-            <Link href="/" aria-label="Visionary Network home" className="inline-flex">
-              <Image src="/assets/logo-light.svg" alt="Visionary Network" width={850} height={270} className="h-11 w-auto" />
+            <Link href="/" aria-label={settings.siteTitle + " home"} className="inline-flex">
+              <Image src={settings.logoUrl === "/assets/logo.svg" ? "/assets/logo-light.svg" : settings.logoUrl} unoptimized alt={settings.siteTitle} width={850} height={270} className="h-11 w-auto" />
             </Link>
-            <p className="mt-5 max-w-sm text-sm leading-6 text-slate-400">Digital services that help ambitious businesses build, connect, and grow.</p>
-            <ShimmerButton href="/project-request" size="sm" className="mt-5 whitespace-nowrap" icon={<ArrowUpRight size={15} aria-hidden="true" />}>Tell us about your project</ShimmerButton>
+            <p className="mt-5 max-w-sm text-sm leading-6 text-slate-400">{settings.tagline}</p>
+            <div className="mt-3 space-y-1 text-sm text-slate-300">{settings.publicContact.email && <p><a href={"mailto:" + settings.publicContact.email}>{settings.publicContact.email}</a></p>}{settings.publicContact.phone && <p><a href={"tel:" + settings.publicContact.phone}>{settings.publicContact.phone}</a></p>}{settings.publicContact.address && <p>{settings.publicContact.address}</p>}{settings.publicContact.whatsapp && <p>WhatsApp: {settings.publicContact.whatsapp}</p>}</div>
+            <Link href="/project-request" className="mt-5 inline-flex h-10 items-center gap-2 border border-white/25 px-4 text-sm font-semibold text-white transition hover:border-white hover:bg-white/10">Tell us about your project <ArrowUpRight size={15} aria-hidden="true" /></Link>
           </div>
           {Object.entries(navigation).map(([title, items]) => (
             <div key={title}>
@@ -53,8 +54,8 @@ export function SiteFooter() {
           ))}
         </div>
         <div className="flex flex-col gap-3 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-          <p>© {new Date().getFullYear()} Visionary Network. All rights reserved.</p>
-          <p>Thoughtful digital work, from first brief to launch.</p>
+          <p>© {new Date().getFullYear()} {settings.siteTitle}. All rights reserved.</p>
+          <div className="flex flex-wrap gap-4">{Object.entries(settings.socialLinks).filter(([, url]) => Boolean(url)).map(([name, url]) => <a key={name} href={url} target="_blank" rel="noreferrer" className="capitalize hover:text-white">{name}</a>)}</div>
         </div>
       </div>
     </footer>

@@ -1,5 +1,3 @@
-import { demoAccounts } from "@/features/authentication/demo-accounts";
-
 export type ClientInvitationStatus = "Invitation pending" | "Accepted" | "Cancelled";
 export type ClientRegistrationStatus = "Registered" | "Invitation pending" | "Not registered";
 
@@ -47,13 +45,6 @@ export function loadClientDirectory(): ClientDirectoryRecord[] {
     email: invitation.email,
     registrationStatus: invitation.status === "Accepted" ? "Registered" : "Invitation pending",
   }));
-  demoAccounts.filter((account) => account.role === "client").forEach((account) => add({
-    id: `demo-client-${account.email.toLowerCase()}`,
-    fullName: account.name,
-    email: account.email,
-    registrationStatus: "Registered",
-  }));
-
   return Array.from(clients.values()).sort((left, right) => left.fullName.localeCompare(right.fullName));
 }
 

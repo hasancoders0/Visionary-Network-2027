@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 async function requireEmailAdmin() {
   const user = await getAuthenticatedUser();
   if (!user) return { response: NextResponse.json({ error: "Please sign in to access email." }, { status: 401 }) };
-  if (user.role !== "ADMIN") return { response: NextResponse.json({ error: "Only administrators can access the shared inquiries mailbox." }, { status: 403 }) };
+  if (user.role === "CLIENT") return { response: NextResponse.json({ error: "Client accounts cannot access the shared mailbox." }, { status: 403 }) };
   return { response: null };
 }
 

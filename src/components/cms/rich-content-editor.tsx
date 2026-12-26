@@ -33,7 +33,7 @@ function isSafeUrl(value: string) {
 }
 
 function isSafeMediaUrl(value: string) {
-  return value.startsWith("/uploads/") || value.startsWith("blob:") || value.startsWith("https://") || value.startsWith("http://");
+  return value.startsWith("/uploads/") || value.startsWith("/api/public/cms-media/") || value.startsWith("blob:") || value.startsWith("https://") || value.startsWith("http://");
 }
 
 export function sanitizeRichHtml(input: string) {
@@ -355,9 +355,9 @@ export function RichContentEditor({ value, onChange, ariaLabel = "Article rich t
         </div>
       </div>
       {mode === "visual" ? (
-        <div ref={editorRef} role="textbox" aria-label={ariaLabel} aria-multiline="true" contentEditable suppressContentEditableWarning onInput={syncEditor} data-placeholder={placeholder} className={`rich-content ${compact ? "min-h-[140px] px-4 py-3 sm:px-5 sm:py-4" : "min-h-[360px] px-5 py-5 sm:px-7 sm:py-7"} text-sm leading-7 text-slate-700 outline-none`} />
+        <div ref={editorRef} role="textbox" aria-label={ariaLabel} aria-multiline="true" contentEditable suppressContentEditableWarning onInput={syncEditor} data-placeholder={placeholder} className={`rich-content rich-content-editor ${compact ? "min-h-[140px] px-4 py-3 sm:px-5 sm:py-4" : "min-h-[220px] px-4 py-3 sm:px-5 sm:py-4"} text-sm leading-7 text-slate-700 outline-none [&_p:first-child]:mt-0 [&_p:last-child]:mb-0`} />
       ) : (
-        <textarea aria-label={`${ariaLabel} HTML source`} value={value} onChange={(event) => onChange(event.target.value)} spellCheck={false} className={`${compact ? "min-h-[140px] p-4 sm:p-5" : "min-h-[360px] p-5 sm:p-7"} w-full resize-y bg-slate-950 font-mono text-xs leading-6 text-emerald-100 outline-none`} />
+        <textarea aria-label={`${ariaLabel} HTML source`} value={value} onChange={(event) => onChange(event.target.value)} spellCheck={false} className={`${compact ? "min-h-[140px] p-4 sm:p-5" : "min-h-[220px] p-4 sm:p-5"} w-full resize-y bg-slate-950 font-mono text-xs leading-6 text-emerald-100 outline-none`} />
       )}
       <div className="flex flex-col gap-1 border-t border-slate-100 bg-slate-50/70 px-4 py-2.5 text-[11px] leading-5 text-slate-500 sm:flex-row sm:items-center sm:justify-between">
         <span>Visual editor supports formatted text, links, images, and two-column sections.</span>

@@ -1,33 +1,18 @@
+import { publicMetadata } from "@/lib/seo/public-seo";
+import { Suspense } from "react";
 import { ArrowRight, Check, Compass, FileSearch, Lightbulb, ListChecks, Search, Sparkles } from "lucide-react";
 import Link from "next/link";
-import { PublicPageHero, SectionHeading, ClosingCallout } from "@/components/public/public-page";
+import { SectionHeading, ClosingCallout } from "@/components/public/public-page";
+import { PublicContentHero } from "@/components/public/public-content-pages";
 import { ProjectScopePlanner } from "@/components/project-requests/project-scope-planner";
+import { CollectionSkeleton, PublishedTools } from "@/components/public/cms-public-content";
 
-export const metadata = { title: "Tools" };
-
-function ToolVisual() {
-  return (
-    <div className="rounded-md border border-white bg-white p-5 shadow-2xl shadow-blue-950/10 sm:p-6">
-      <div className="flex items-center justify-between"><div><p className="text-[10px] font-bold uppercase tracking-[.18em] text-slate-400">Planning toolkit</p><h2 className="mt-1 font-heading text-lg font-bold text-slate-900">Start with a clear question</h2></div><span className="flex size-11 items-center justify-center rounded-md bg-blue-50 text-primary"><Compass size={20} /></span></div>
-      <div className="mt-5 space-y-3">
-        {[
-          { icon: Search, title: "What should improve?", text: "Visibility, workflow, or customer experience" },
-          { icon: ListChecks, title: "What comes first?", text: "Choose a priority before adding more scope" },
-          { icon: Lightbulb, title: "What will success look like?", text: "Make the outcome easy to understand" },
-        ].map((item) => {
-          const Icon = item.icon;
-          return <div key={item.title} className="flex gap-3 rounded-md border border-slate-100 p-4"><span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-emerald-50 text-emerald-600"><Icon size={17} /></span><div><p className="text-xs font-bold text-slate-800">{item.title}</p><p className="mt-1 text-[11px] leading-5 text-slate-500">{item.text}</p></div></div>;
-        })}
-      </div>
-      <div className="mt-4 flex items-center gap-2 rounded-md bg-blue-50 px-4 py-3 text-xs font-semibold text-blue-700"><Sparkles size={15} /> Small steps make better briefs.</div>
-    </div>
-  );
-}
+export async function generateMetadata() { return publicMetadata({ path: "/tools", title: "Tools", description: "Explore tools and resources from Visionary Network." }); }
 
 export default function ToolsPage() {
   return (
     <main>
-      <PublicPageHero eyebrow="Tools & resources" title="Make the next digital decision clearer." description="Use a simple scope planner to organize your priorities before you start a project conversation." visual={<ToolVisual />} />
+      <PublicContentHero eyebrow="Tools & resources" title="Make the next digital decision clearer." description="Use a simple scope planner to organize your priorities before you start a project conversation." />
 
       <section className="px-5 py-16 sm:px-8 lg:px-10 lg:py-24">
         <div className="mx-auto max-w-7xl">
@@ -35,6 +20,8 @@ export default function ToolsPage() {
           <div className="mt-9"><ProjectScopePlanner /></div>
         </div>
       </section>
+
+      <Suspense fallback={<section className="mx-auto max-w-7xl px-5 py-10 sm:px-8 lg:px-10"><CollectionSkeleton count={2}/></section>}><PublishedTools /></Suspense>
 
       <section className="border-y border-border bg-white px-5 py-16 sm:px-8 lg:px-10 lg:py-20">
         <div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[.8fr_1.2fr]">

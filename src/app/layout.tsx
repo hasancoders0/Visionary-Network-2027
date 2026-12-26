@@ -1,8 +1,10 @@
+import { getSiteSettings } from "@/lib/site/settings";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
+import { siteOrigin } from "@/lib/seo/public-seo";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -16,17 +18,16 @@ const plusJakarta = Plus_Jakarta_Sans({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: "Visionary Network | Digital Services",
-    template: "%s | Visionary Network",
-  },
-  description: "Websites, web applications, SEO, and digital marketing from Visionary Network.",
-  icons: {
-    icon: "/assets/favicon.svg",
-    shortcut: "/assets/favicon.svg",
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSiteSettings().catch(() => null);
+  return {
+    metadataBase: new URL(siteOrigin()),
+    title: { default: settings?.defaultSeoTitle || "Visionary Network | Digital Services", template: "%s | " + (settings?.siteTitle || "Visionary Network") },
+    description: settings?.defaultSeoDescription || "Websites, web applications, SEO, and digital marketing.",
+    icons: { icon: settings?.faviconUrl || "/assets/favicon.svg" },
+    openGraph: { title: settings?.defaultSeoTitle || "Visionary Network", description: settings?.defaultSeoDescription || undefined, ...(settings?.openGraphImageUrl ? { images: [settings.openGraphImageUrl] } : {}) }
+  };
+}
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (

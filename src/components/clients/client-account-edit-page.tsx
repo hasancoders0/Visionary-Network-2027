@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/features/dashboard/dashboard-cache";
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
@@ -36,7 +37,7 @@ export function ClientAccountEditPage({ userId }: { userId: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    void fetch(`/api/clients/accounts/${encodeURIComponent(userId)}`, { cache: "no-store" })
+    void dashboardFetch(`/api/clients/accounts/${encodeURIComponent(userId)}`, { cache: "no-store" })
       .then(async (response) => {
         const result = await response.json() as { client?: ClientAccount; error?: string };
         if (!response.ok || !result.client) throw new Error(result.error ?? "Could not load this client account.");
@@ -53,7 +54,7 @@ export function ClientAccountEditPage({ userId }: { userId: string }) {
     setSaved(false);
     setError("");
     try {
-      const response = await fetch(`/api/clients/accounts/${encodeURIComponent(userId)}`, {
+      const response = await dashboardFetch(`/api/clients/accounts/${encodeURIComponent(userId)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(client),
@@ -79,10 +80,10 @@ export function ClientAccountEditPage({ userId }: { userId: string }) {
             <div className="flex items-center gap-2 border-b border-slate-100 pb-3"><UserRound size={16} className="text-primary"/><h2 className="text-sm font-bold text-slate-900">Client account</h2></div>
             <div className="grid gap-4 md:grid-cols-2">
               <label className={labelClass}>Full name<input required value={client.fullName} onChange={(event) => update("fullName", event.target.value)} className={fieldClass} autoComplete="name"/></label>
-              <label className={labelClass}>Sign-in email<input required type="email" value={client.accountEmail} onChange={(event) => update("accountEmail", event.target.value)} className={fieldClass} autoComplete="email"/></label>
+              {client.userStatus !== "UNREGISTERED" && <><label className={labelClass}>Sign-in email<input required type="email" value={client.accountEmail} onChange={(event) => update("accountEmail", event.target.value)} className={fieldClass} autoComplete="email"/></label>
               <label className={labelClass}>Username<input value={client.username} onChange={(event) => update("username", event.target.value)} className={fieldClass} autoComplete="username" placeholder="Optional username"/></label>
               <label className={labelClass}>Account status<select value={client.userStatus} onChange={(event) => update("userStatus", event.target.value)} className={fieldClass}>{["INVITED", "ACTIVE", "ON_LEAVE", "TERMINATED", "DISABLED"].map((status) => <option key={status} value={status}>{status.replaceAll("_", " ")}</option>)}</select></label>
-              <label className={labelClass}>Client profile status<select value={client.registrationStatus} onChange={(event) => update("registrationStatus", event.target.value)} className={fieldClass}>{["UNREGISTERED", "INVITED", "REGISTERED", "ARCHIVED"].map((status) => <option key={status} value={status}>{status.replaceAll("_", " ")}</option>)}</select></label>
+              </>}<label className={labelClass}>Client profile status<select value={client.registrationStatus} onChange={(event) => update("registrationStatus", event.target.value)} className={fieldClass}>{["UNREGISTERED", "INVITED", "REGISTERED", "ARCHIVED"].map((status) => <option key={status} value={status}>{status.replaceAll("_", " ")}</option>)}</select></label>
             </div>
           </section>
 
@@ -106,5 +107,5 @@ export function ClientAccountEditPage({ userId }: { userId: string }) {
           </div>
         </form>;
 
-  return <WorkspacePageLayout icon={<UserRound size={18}/>} title="Edit client" description="Update this Client account and its contact information." headerAction={<Link href="/clients" className="inline-flex h-9 items-center gap-2 rounded-md border border-slate-200 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"><ArrowLeft size={14}/>Clients</Link>} leftPanel={<div className="p-5 sm:p-7">{form}</div>} rightPanel={<div className="space-y-4"><div><p className="text-[10px] font-bold uppercase tracking-[.12em] text-blue-600">Role</p><p className="mt-1 text-sm font-semibold text-slate-900">Client</p></div><p className="text-xs leading-5 text-slate-500">This editor updates the existing user account while keeping its role set to Client.</p></div>} rightPanelLabel="Account role" rightPanelClassName="flex flex-col"/>;
+  return <WorkspacePageLayout className="project-detail-layout" icon={<UserRound size={18}/>} title="Edit client" description="Update this Client account and its contact information." headerAction={<Link href="/clients" className="inline-flex h-9 items-center gap-2 rounded-md border border-slate-200 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"><ArrowLeft size={14}/>Clients</Link>} leftPanel={<div className="p-5 sm:p-7">{form}</div>} rightPanel={<div className="space-y-4"><div><p className="text-[10px] font-bold uppercase tracking-[.12em] text-blue-600">Role</p><p className="mt-1 text-sm font-semibold text-slate-900">Client</p></div><p className="text-xs leading-5 text-slate-500">This editor updates the existing user account while keeping its role set to Client.</p></div>} rightPanelLabel="Account role" rightPanelClassName="flex flex-col"/>;
 }

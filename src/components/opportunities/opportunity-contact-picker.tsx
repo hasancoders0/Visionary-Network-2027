@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { useMemo, useState, type KeyboardEvent } from "react";
 import { ChevronDown, Search, UserRound } from "lucide-react";
 import type { OpportunityContact } from "@/features/opportunities/opportunity-types";
 
@@ -15,9 +15,7 @@ export function OpportunityContactPicker({ contacts, selected, onSelect }: { con
     return contacts.filter((contact) => !normalized || `${contact.name} ${contact.company} ${contact.email} ${contact.phone}`.toLowerCase().includes(normalized));
   }, [contacts, query]);
 
-  useEffect(() => {
-    setQuery(selected ? `${selected.name}${selected.company ? ` · ${selected.company}` : ""}` : "");
-  }, [selected]);
+
 
   function choose(contact: OpportunityContact) {
     onSelect(contact);
@@ -36,7 +34,7 @@ export function OpportunityContactPicker({ contacts, selected, onSelect }: { con
   return <div className="relative">
     <label htmlFor="opportunity-contact-search" className={labelClass}>Client or lead <span className="text-rose-500">*</span></label>
     <Search size={15} className="absolute left-3.5 top-[calc(50%+4px)] -translate-y-1/2 text-slate-400"/>
-    <input id="opportunity-contact-search" role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls="opportunity-contact-options" required={!selected} autoComplete="off" value={query} onFocus={() => setOpen(true)} onKeyDown={onSearchKeyDown} onChange={(event) => { setQuery(event.target.value); onSelect(undefined); setOpen(true); }} className={`${inputClass} pl-9 pr-10`} placeholder="Search existing leads or clients"/>
+    <input id="opportunity-contact-search" role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls="opportunity-contact-options" required={!selected} autoComplete="off" value={open ? query : selected ? `${selected.name}${selected.company ? ` · ${selected.company}` : ""}` : query} onFocus={() => { setQuery(selected ? `${selected.name}${selected.company ? ` · ${selected.company}` : ""}` : query); setOpen(true); }} onKeyDown={onSearchKeyDown} onChange={(event) => { setQuery(event.target.value); onSelect(undefined); setOpen(true); }} className={`${inputClass} pl-9 pr-10`} placeholder="Search existing leads or clients"/>
     <ChevronDown size={15} className={`absolute right-3.5 top-[calc(50%+4px)] -translate-y-1/2 text-slate-400 transition ${open ? "rotate-180" : ""}`}/>
     {open && <div id="opportunity-contact-options" role="listbox" className="absolute inset-x-0 top-full z-30 mt-1 max-h-64 overflow-y-auto rounded-md border border-slate-200 bg-white p-1.5 shadow-xl">
       {matches.map((contact) => <button key={contact.id} type="button" role="option" aria-selected={selected?.id === contact.id} onMouseDown={(event) => event.preventDefault()} onClick={() => choose(contact)} className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left transition hover:bg-slate-50">

@@ -2,6 +2,7 @@ import type { WorkDiaryEntry } from "@/components/work-diary/types";
 import { WorkDiaryScreenshotTimeline } from "@/components/work-diary/work-diary-screenshot-timeline";
 
 function formatHours(minutes: number) {
+  minutes = Math.floor(Math.max(0, minutes));
   return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
 }
 

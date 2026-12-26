@@ -1,0 +1,1 @@
+ALTER TABLE "User" ADD COLUMN "preferredNotificationHour" INTEGER NOT NULL DEFAULT 9;

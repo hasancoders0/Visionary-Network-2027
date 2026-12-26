@@ -398,7 +398,7 @@ npm run db:migrate:status
 npm run db:seed
 ```
 
-Seed কেবল testing branch-এ চালান। চারটি demo login-এর email হলো `admin@visionary.test`, `employee@visionary.test`, `sales@visionary.test`, `client@visionary.test`; password সবার `1234`। Seed upsert করে, existing records বা tables মুছে না। Login UI now authenticates against the seeded database through the server session routes.
+Seed কেবল testing branch-এ চালান। Placeholder demo users-এর sample linked records থাকতে পারে, তবে seed তাদের login disabled রাখে এবং public profile আড়াল করে। Workspace sign-in active team member accounts দিয়ে username বা email ব্যবহার করে করা যায়।
 
 পরের schema পরিবর্তনেও আলাদা migration তৈরি ও review করে deploy করুন। `prisma migrate reset` চালাবেন না; এতে সব table/data মুছে যায়। `db push`-এর বদলে migration history বজায় রাখুন।
 
@@ -413,3 +413,18 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 ```
 
 Then add the generated value as `AUTH_SECRET="..."`. Set the same environment variable through the hosting provider's secret settings before production. Never commit the secret. The seed credentials are for the private testing database only.
+
+### Opportunity lifecycle and scheduled reopening
+
+Closing an opportunity removes its pending sales follow-ups. Completed and cancelled follow-ups remain as history. A lost opportunity can be reopened immediately or scheduled with new follow-up dates. A won opportunity enters the project review flow. An administrator can request revisions, which creates a follow-up for the opportunity owner. Resubmission completes that reminder.
+
+For automatic scheduled reopening, configure a server cron job to run the following command from the application directory every five minutes. The job requires APP_BASE_URL and CRON_WORK_DIARY_SECRET in the server environment or .env.local. The endpoint uses the existing cron secret and performs an indexed lookup for due schedules. Opening the opportunities or follow-ups directory also processes due schedules.
+
+    node scripts/process-opportunity-reopens.mjs
+
+Deploy the Prisma migration before starting the updated application with npm run db:migrate:deploy. The cron job must be configured in the hosting control panel for unattended execution.
+### Public website SEO
+
+Set `SITE_URL` to the full HTTPS origin of the public website in the hosting environment, for example `https://example.com`. Use the actual production domain. Canonical links, social previews, structured data, robots.txt and sitemap.xml use this origin. Production indexing is disabled until a valid HTTPS origin is configured.
+
+Published content is included in `/sitemap.xml`. Case studies require client approval and service areas require verified coverage. Drafts and private workspace pages are excluded. CMS SEO titles and descriptions take precedence on detail pages. Site settings supply the default social image and homepage SEO metadata.

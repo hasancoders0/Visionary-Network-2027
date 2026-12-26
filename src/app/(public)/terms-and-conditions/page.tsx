@@ -1,6 +1,7 @@
+import { publicMetadata } from "@/lib/seo/public-seo";
 import { EditorialPage, PolicyDraftNotice } from "@/components/public/public-content-pages";
 
-export const metadata = { title: "Terms and Conditions" };
+export async function generateMetadata() { return publicMetadata({ path: "/terms-and-conditions", title: "Terms and Conditions", description: "Read the terms and conditions for using Visionary Network services." }); }
 
 export default function TermsPage() {
   return <EditorialPage

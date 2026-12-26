@@ -1,8 +1,9 @@
+import { withPublicRevalidation } from "@/lib/cms/public-revalidation";
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/features/authentication/server-session";
 import { getPrismaClient } from "@/lib/database/prisma";
 
-const contentTypes = { Blogs: "BLOG", Services: "SERVICE", Products: "PRODUCT", Tools: "TOOL" } as const;
+const contentTypes = { Blogs: "BLOG", Services: "SERVICE", Products: "PRODUCT", Tools: "TOOL", "Case studies": "CASE_STUDY", "Service areas": "SERVICE_AREA" } as const;
 type CategoryLabel = keyof typeof contentTypes;
 
 function readType(value: unknown): CategoryLabel | null {
@@ -21,8 +22,8 @@ export async function GET(request: Request) {
 
     const type = readType(new URL(request.url).searchParams.get("type"));
     if (!type) return NextResponse.json({ error: "Choose a valid category type." }, { status: 400 });
-    const records = await getPrismaClient().category.findMany({ where: { contentType: contentTypes[type] }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, slug: true, _count: { select: { blogs: true, services: true, products: true, tools: true } } } });
-    const categories = records.map(({ _count, ...category }) => ({ ...category, usageCount: _count.blogs + _count.services + _count.products + _count.tools }));
+    const records = await getPrismaClient().category.findMany({ where: { contentType: contentTypes[type] }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, slug: true, _count: { select: { blogs: true, services: true, products: true, tools: true, caseStudies: true, serviceAreas: true } } } });
+    const categories = records.map(({ _count, ...category }) => ({ ...category, usageCount: _count.blogs + _count.services + _count.products + _count.tools + _count.caseStudies + _count.serviceAreas }));
     return NextResponse.json({ categories }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("[cms/categories] Could not load categories:", error);
@@ -30,7 +31,7 @@ export async function GET(request: Request) {
   }
 }
 
-export async function PATCH(request: Request) {
+async function handlePATCH(request: Request) {
   try {
     const user = await getAuthenticatedUser(request);
     if (!user) return NextResponse.json({ error: "Please sign in to edit categories." }, { status: 401 });
@@ -53,7 +54,7 @@ export async function PATCH(request: Request) {
   }
 }
 
-export async function DELETE(request: Request) {
+async function handleDELETE(request: Request) {
   try {
     const user = await getAuthenticatedUser(request);
     if (!user) return NextResponse.json({ error: "Please sign in to delete categories." }, { status: 401 });
@@ -72,7 +73,7 @@ export async function DELETE(request: Request) {
   }
 }
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   try {
     const user = await getAuthenticatedUser(request);
     if (!user) return NextResponse.json({ error: "Please sign in to add a category." }, { status: 401 });
@@ -92,3 +93,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Could not save the category." }, { status: 503 });
   }
 }
+
+export const PATCH = withPublicRevalidation(handlePATCH);
+export const DELETE = withPublicRevalidation(handleDELETE);
+export const POST = withPublicRevalidation(handlePOST);

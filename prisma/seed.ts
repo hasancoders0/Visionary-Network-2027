@@ -43,6 +43,9 @@ const userProfiles: Array<{
   canManageSite?: boolean;
   publicVisible?: boolean;
   skills?: string[];
+  image?: string;
+  publicIntroduction?: string;
+  bio?: string;
 }> = [
   {
     id: ids.admin,
@@ -53,8 +56,11 @@ const userProfiles: Array<{
     role: "ADMIN",
     title: "Founder & CEO",
     canManageSite: true,
-    publicVisible: true,
-    skills: ["Strategy", "Web development", "Digital growth"],
+    publicVisible: false,
+    image: "https://images.unsplash.com/photo-1769636929261-e913ed023c83?auto=format&fit=crop&w=1200&h=1500&q=85",
+    publicIntroduction: "Alex connects the studio’s web, application, search, and marketing work to practical business goals.",
+    bio: "Alex sets the direction for Visionary Network and helps shape digital projects from the first conversation through delivery. He focuses on clear priorities, useful technology, and steady collaboration so each piece of work supports a real business need.",
+    skills: ["Digital strategy", "Web development", "Product planning", "Search visibility", "Digital growth"],
   },
   {
     id: ids.employee,
@@ -67,8 +73,11 @@ const userProfiles: Array<{
     employmentType: "FULL_TIME",
     invitedById: ids.admin,
     canManageSite: true,
-    publicVisible: true,
-    skills: ["Next.js", "React", "TypeScript"],
+    publicVisible: false,
+    image: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=1200&h=1500&q=85",
+    publicIntroduction: "Sam builds accessible, responsive interfaces and web applications with a focus on usability and performance.",
+    bio: "Sam turns product requirements into clear, dependable digital experiences. Their work spans interface development, responsive layouts, and the details that make a website or application easier to use and maintain.",
+    skills: ["Frontend engineering", "React", "Next.js", "TypeScript", "Accessibility", "Performance"],
   },
   {
     id: ids.salesperson,
@@ -80,8 +89,11 @@ const userProfiles: Array<{
     title: "Business Development",
     employmentType: "FULL_TIME",
     invitedById: ids.admin,
-    publicVisible: true,
-    skills: ["Lead generation", "Client relations", "Sales"],
+    publicVisible: false,
+    image: "https://images.unsplash.com/photo-1652471943570-f3590a4e52ed?auto=format&fit=crop&w=1200&h=1500&q=85",
+    publicIntroduction: "Casey helps businesses clarify priorities and turn them into well-scoped digital projects.",
+    bio: "Casey works with clients to understand the challenge behind a request, identify the most useful next step, and bring the right people into the conversation. Their approach keeps discovery practical and project expectations clear.",
+    skills: ["Client discovery", "Project scoping", "Client relationships", "Digital strategy", "Business development"],
   },
   {
     id: ids.clientUser,
@@ -128,15 +140,17 @@ async function seedUsers(demoPasswordHash: string) {
       name,
       businessEmail,
       title,
+      image: extras.image ?? null,
       phone: null,
       location: null,
-      bio: null,
+      bio: extras.bio ?? null,
       website: null,
       linkedinUrl: null,
       facebookUrl: null,
       githubUrl: null,
       portfolioUrl: null,
       skills: extras.skills ?? [],
+      publicIntroduction: extras.publicIntroduction ?? null,
       publicVisible: extras.publicVisible ?? false,
       publicSortOrder: 0,
       updatedAt: fixedDate,
@@ -173,10 +187,19 @@ async function main() {
   const salesperson = users.get("SALESPERSON")!;
   const clientUser = users.get("CLIENT")!;
 
+  // Keep linked demo records useful in the local seed while disabling the
+  // placeholder logins and keeping their sample profiles off the public site.
+  await prisma.user.updateMany({
+    where: { id: { in: [admin.id, employee.id, salesperson.id, clientUser.id] } },
+    data: { status: "DISABLED" },
+  });
+
   await prisma.siteSettings.upsert({
     where: { id: "default" },
     update: {
       siteTitle: "Visionary Network",
+      logoUrl: "/assets/logo.svg",
+      faviconUrl: "/assets/favicon.svg",
       tagline: "Digital services that help ambitious businesses build, connect, and grow.",
       defaultSeoTitle: "Visionary Network | Digital Services",
       defaultSeoDescription: "Websites, applications, SEO, and digital marketing for growing businesses.",
@@ -187,6 +210,8 @@ async function main() {
     create: {
       id: "default",
       siteTitle: "Visionary Network",
+      logoUrl: "/assets/logo.svg",
+      faviconUrl: "/assets/favicon.svg",
       tagline: "Digital services that help ambitious businesses build, connect, and grow.",
       defaultSeoTitle: "Visionary Network | Digital Services",
       defaultSeoDescription: "Websites, applications, SEO, and digital marketing for growing businesses.",
@@ -567,7 +592,7 @@ async function main() {
   }
 
   console.info("Demo seed complete: linked records and sample project work sessions populated.");
-  console.info("Demo users: admin, employee, salesperson, client (password: 1234).");
+  console.info("Placeholder demo accounts are disabled; use active team member accounts for sign-in.");
   console.info(`Prepared local content categories and service area: ${serviceArea.name}.`);
 }
 
@@ -579,3 +604,5 @@ main()
   .finally(async () => {
     await prisma.$disconnect();
   });
+
+

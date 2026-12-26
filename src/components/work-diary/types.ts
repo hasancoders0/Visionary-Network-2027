@@ -5,6 +5,11 @@ export type WorkDiaryScreenshot = {
   imageUrl?: string;
 };
 
+export type WorkDiaryTimeRange = {
+  startedAt: string;
+  endedAt: string | null;
+};
+
 export type WorkDiaryEntry = {
   date: string;
   employeeId?: string;
@@ -12,6 +17,7 @@ export type WorkDiaryEntry = {
   workedMinutes: number;
   manualMinutes?: number;
   screenshots: WorkDiaryScreenshot[];
+  timeRanges?: WorkDiaryTimeRange[];
   notes?: string[];
 };
 

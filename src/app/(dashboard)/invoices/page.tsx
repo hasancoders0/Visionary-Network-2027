@@ -1,3 +1,8 @@
-import { WorkspaceRecordsPage } from "@/components/dashboard/workspace-records";
+import { redirect } from "next/navigation";
+import { getAuthenticatedUser } from "@/features/authentication/server-session";
+import { InvoiceDirectory } from "@/components/billing/invoice-directory";
 export const metadata = { title: "Invoices" };
-export default function InvoicesPage() { return <WorkspaceRecordsPage module="invoices" />; }
+export default async function InvoicesPage() {
+  if ((await getAuthenticatedUser())?.role !== "ADMIN") redirect("/dashboard");
+  return <InvoiceDirectory/>;
+}

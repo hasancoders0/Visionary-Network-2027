@@ -1,6 +1,7 @@
+import { publicMetadata } from "@/lib/seo/public-seo";
 import { EditorialPage, PolicyDraftNotice } from "@/components/public/public-content-pages";
 
-export const metadata = { title: "Privacy Policy" };
+export async function generateMetadata() { return publicMetadata({ path: "/privacy-policy", title: "Privacy Policy", description: "Read how Visionary Network handles your personal information." }); }
 
 export default function PrivacyPolicyPage() {
   return <EditorialPage

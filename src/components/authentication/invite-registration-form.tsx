@@ -12,16 +12,16 @@ type Invitation = { email: string; name: string; role: "ADMIN" | "EMPLOYEE" | "S
 export function InviteRegistrationForm({ token }: { token?: string }) {
   const router = useRouter();
   const [invitation, setInvitation] = useState<Invitation | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(token));
   const [submitting, setSubmitting] = useState(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(token ? "" : "This invitation link is missing its secure token.");
 
   useEffect(() => {
     let cancelled = false;
-    if (!token) { setError("This invitation link is missing its secure token."); setLoading(false); return; }
+    if (!token) return;
     void fetch(`/api/invitations/accept?token=${encodeURIComponent(token)}`, { cache: "no-store" })
       .then(async (response) => {
         const result = await response.json() as { invitation?: Invitation; error?: string };

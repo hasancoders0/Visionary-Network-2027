@@ -1,4 +1,7 @@
 "use client";
+import { dashboardFetch } from "@/features/dashboard/dashboard-cache";
+
+import { TaskPageSkeleton } from "@/components/tasks/task-page-skeleton";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -51,19 +54,16 @@ export function TaskCreateForm({ taskId }: { taskId?: string } = {}) {
 
   useEffect(() => {
     const activeSession = getPreviewSession();
-    setSession(activeSession);
     const requestedProjectId = new URLSearchParams(window.location.search).get("projectId") ?? "";
-    if (!taskId && !requestedProjectId) {
-      setError("Open task creation from a project to add the task to its workspace.");
-      setLoading(false);
-      return;
-    }
-
-    void Promise.all([
-      fetch("/api/workspace-records/projects", { cache: "no-store" }),
-      taskId ? fetch("/api/workspace-records/tasks", { cache: "no-store" }) : Promise.resolve(null),
-    ])
+    const request = !taskId && !requestedProjectId
+      ? Promise.reject(new Error("Open task creation from a project to add the task to its workspace."))
+      : Promise.all([
+      dashboardFetch("/api/workspace-records/projects", { cache: "no-store" }),
+      taskId ? dashboardFetch("/api/workspace-records/tasks", { cache: "no-store" }) : Promise.resolve(null),
+    ]);
+    void request
       .then(async ([projectResponse, taskResponse]) => {
+        setSession(activeSession);
         const projectResult = await projectResponse.json() as { records?: WorkspaceRecord[]; error?: string };
         if (!projectResponse.ok) throw new Error(projectResult.error ?? "Could not load the project.");
         let taskToEdit: WorkspaceRecord | undefined;
@@ -96,12 +96,8 @@ export function TaskCreateForm({ taskId }: { taskId?: string } = {}) {
           setDescription(taskToEdit.data.description ?? "");
           setPriority(priorities.find((item) => item.toLowerCase() === taskToEdit.data.priority?.toLowerCase()) ?? "Normal");
           const loadedStatus = taskToEdit.data.status || taskToEdit.status || "Backlog";
-          const editStatus = loadedStatus === "Backlog" ? "Todo" : loadedStatus;
-          setTaskStatus(editStatus);
+          setTaskStatus(loadedStatus);
           setDuplicateOfTaskId(taskToEdit.data.duplicateOfTaskId ?? "");
-          if (loadedStatus === "Backlog") {
-            void fetch("/api/workspace-records/tasks", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: taskToEdit.id, status: "Todo" }) });
-          }
           try {
             const parsedLabels = JSON.parse(taskToEdit.data.labels ?? "[]") as unknown;
             setSelectedLabels(Array.isArray(parsedLabels) ? parsedLabels.filter((label): label is string => typeof label === "string" && labels.includes(label)) : []);
@@ -139,7 +135,7 @@ export function TaskCreateForm({ taskId }: { taskId?: string } = {}) {
       const params = new URLSearchParams();
       if (duplicateSearch.trim()) params.set("q", duplicateSearch.trim());
       if (duplicateOfTaskId) params.set("selectedId", duplicateOfTaskId);
-      void fetch(`/api/tasks/${encodeURIComponent(taskId)}/duplicates${params.size ? `?${params.toString()}` : ""}`, { cache: "no-store" })
+      void dashboardFetch(`/api/tasks/${encodeURIComponent(taskId)}/duplicates${params.size ? `?${params.toString()}` : ""}`, { cache: "no-store" })
         .then(async (response) => { const result = await response.json() as { tasks?: DuplicateCandidate[] }; if (response.ok) { const tasks = result.tasks ?? []; setDuplicateCandidates(tasks); setSelectedDuplicate(tasks.find((task) => task.id === duplicateOfTaskId) ?? null); } })
         .catch(() => setDuplicateCandidates([]));
     }, duplicateSearch ? 180 : 0);
@@ -148,7 +144,7 @@ export function TaskCreateForm({ taskId }: { taskId?: string } = {}) {
 
   useEffect(() => {
     if (!taskId) return;
-    void fetch(`/api/tasks/${encodeURIComponent(taskId)}/comments`, { cache: "no-store" })
+    void dashboardFetch(`/api/tasks/${encodeURIComponent(taskId)}/comments`, { cache: "no-store" })
       .then(async (response) => { const result = await response.json() as { comments?: TaskComment[] }; if (response.ok) setComments(result.comments ?? []); })
       .catch(() => {});
   }, [taskId]);
@@ -175,7 +171,7 @@ export function TaskCreateForm({ taskId }: { taskId?: string } = {}) {
     }
     setSaving(true);
     try {
-      const response = await fetch("/api/workspace-records/tasks", {
+      const response = await dashboardFetch("/api/workspace-records/tasks", {
         method: taskId ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...(taskId ? { id: taskId, status: taskStatus, duplicateOfTaskId } : { projectId }), title, descriptionHtml: sanitizeRichHtml(description), assigneeEmails, priority, labels: selectedLabels }),
@@ -204,7 +200,7 @@ export function TaskCreateForm({ taskId }: { taskId?: string } = {}) {
     if (!taskId || !commentDraft.trim()) return;
     setCommentSaving(true);
     try {
-      const response = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/comments`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body: commentDraft }) });
+      const response = await dashboardFetch(`/api/tasks/${encodeURIComponent(taskId)}/comments`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body: commentDraft }) });
       const result = await response.json() as { comment?: TaskComment; error?: string };
       if (!response.ok || !result.comment) throw new Error(result.error ?? "Could not add the comment.");
       setComments((current) => [...current, result.comment!]);
@@ -213,7 +209,7 @@ export function TaskCreateForm({ taskId }: { taskId?: string } = {}) {
     finally { setCommentSaving(false); }
   }
 
-  if (loading) return <div className="rounded-md border border-border bg-white p-6 text-sm text-slate-500">Loading project…</div>;
+  if (loading) return <TaskPageSkeleton />;
   if (!project) return <div role="alert" className="rounded-md border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700">{error || "This project is unavailable."}</div>;
 
   const { data } = project;

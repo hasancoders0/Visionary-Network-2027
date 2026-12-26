@@ -1,7 +1,7 @@
-import { BlogPostEditorForm } from "@/components/cms/blog-post-editor-form";
+import { CatalogEditorForm } from "@/components/cms/catalog-editor-form";
 
-export const metadata = { title: "Create Blog Post" };
+export const metadata = { title: "New Blog Post" };
 
 export default function NewBlogPostPage() {
-  return <BlogPostEditorForm />;
+  return <CatalogEditorForm kind="blogs"/>;
 }

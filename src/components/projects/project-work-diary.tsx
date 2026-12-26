@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/features/dashboard/dashboard-cache";
 
 import { useCallback, useEffect, useState } from "react";
 import { WorkDiary } from "@/components/work-diary/work-diary";
@@ -14,7 +15,7 @@ export function ProjectWorkDiary({ projectId, projectStartDate, canEditManual, o
   const [error, setError] = useState("");
 
   const refreshDiary = useCallback(async () => {
-    const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}/work-diary`, { cache: "no-store" });
+    const response = await dashboardFetch(`/api/projects/${encodeURIComponent(projectId)}/work-diary`, { cache: "no-store" });
     const result = await response.json() as { entries?: WorkDiaryEntry[]; members?: WorkDiaryMemberSummary[]; manualMinutesByWorkerAndDate?: ManualMinutesByWorkerAndDate; summary?: ProjectWorkDiarySummary; error?: string };
     if (!response.ok) throw new Error(result.error ?? "Could not load saved work sessions.");
     setEntries(result.entries ?? []);
@@ -25,15 +26,14 @@ export function ProjectWorkDiary({ projectId, projectStartDate, canEditManual, o
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    void refreshDiary()
+    void Promise.resolve().then(() => cancelled ? undefined : refreshDiary())
       .catch((reason: unknown) => { if (!cancelled) setError(reason instanceof Error ? reason.message : "Could not load saved work sessions."); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [refreshDiary]);
 
   async function saveManualTime(userId: string, date: string, minutes: number) {
-    const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}/work-diary/manual`, {
+    const response = await dashboardFetch(`/api/projects/${encodeURIComponent(projectId)}/work-diary/manual`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ userId, date, minutes }),

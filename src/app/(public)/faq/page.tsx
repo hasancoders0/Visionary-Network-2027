@@ -1,8 +1,9 @@
+import { publicMetadata } from "@/lib/seo/public-seo";
 import Link from "next/link";
 import { ArrowRight, CircleHelp } from "lucide-react";
 import { PublicContentHero } from "@/components/public/public-content-pages";
 
-export const metadata = { title: "Frequently Asked Questions" };
+export async function generateMetadata() { return publicMetadata({ path: "/faq", title: "Frequently Asked Questions", description: "Find answers to common questions about our services, projects and process." }); }
 
 const questions = [
   { q: "What services can I request?", a: "We work on custom web applications, website development, SEO, local SEO, and digital marketing. We can help you decide which area is the best starting point." },

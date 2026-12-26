@@ -5,15 +5,18 @@ const DB_VERSION = 1;
 const SCREENSHOTS = "screenshots";
 const CAPTURE_ALARM = "visionary-capture";
 const SESSION_ALARM = "visionary-session-save";
+const LIMIT_ALARM = "visionary-continuous-limit";
 const SYNC_RETRY_ALARM = "visionary-session-retry";
 const SCREENSHOT_SYNC_RETRY_ALARM = "visionary-screenshot-retry";
 const MIN_SCREENSHOT_INTERVAL_MINUTES = 10;
 const MAX_SCREENSHOT_INTERVAL_MINUTES = 20;
-const SESSION_INTERVAL_MINUTES = 30;
+const SESSION_INTERVAL_MINUTES = 60;
 const SESSION_INTERVAL_MS = SESSION_INTERVAL_MINUTES * 60 * 1000;
+chrome.idle.setDetectionInterval(30 * 60);
 const MAX_SCREENSHOTS = 200;
 const ACTION_ICONS = { 16: "icons/icon-16.png", 32: "icons/icon-32.png", 48: "icons/icon-48.png" };
 let sessionQueue = Promise.resolve();
+let sessionSyncQueue = Promise.resolve();
 let screenshotSyncQueue = Promise.resolve();
 let activeActionIconData;
 let offscreenCreation;
@@ -177,10 +180,10 @@ async function markScreenshotSynced(id) {
 
 function syncPendingScreenshots() {
   const next = screenshotSyncQueue.then(async () => {
-    const state = await chrome.storage.local.get(["apiBaseUrl", "extensionToken", "extensionExpiresAt"]);
+    const state = await chrome.storage.local.get(["apiBaseUrl", "extensionToken", "extensionExpiresAt", "extensionUser"]);
     if (!state.apiBaseUrl || !state.extensionToken || !state.extensionExpiresAt || state.extensionExpiresAt <= Date.now()) return 0;
     const pending = (await getSavedScreenshots())
-      .filter((record) => record.sessionId && !record.uploadedAt && record.image instanceof Blob)
+      .filter((record) => record.userId === state.extensionUser?.id && record.sessionId && !record.uploadedAt && record.image instanceof Blob)
       .sort((a, b) => a.capturedAt.localeCompare(b.capturedAt));
     for (const record of pending) {
       const form = new FormData();
@@ -207,7 +210,7 @@ function syncPendingScreenshots() {
         return 0;
       }
     }
-    const remaining = (await getSavedScreenshots()).some((record) => record.sessionId && !record.uploadedAt);
+    const remaining = (await getSavedScreenshots()).some((record) => record.userId === state.extensionUser?.id && record.sessionId && !record.uploadedAt);
     if (remaining) await chrome.alarms.create(SCREENSHOT_SYNC_RETRY_ALARM, { periodInMinutes: 5 });
     else {
       await chrome.alarms.clear(SCREENSHOT_SYNC_RETRY_ALARM);
@@ -286,15 +289,37 @@ async function captureCurrentTab() {
 
 function startTracking() {
   return serializeSessionOperation(async () => {
-  const state = await chrome.storage.local.get(["tracking", "startedAt", "extensionToken", "extensionExpiresAt", "selectedProject", "captureSource", "pendingWorkSessions", "workNotes"]);
+  const state = await chrome.storage.local.get(["tracking", "startedAt", "extensionToken", "extensionExpiresAt", "extensionUser", "selectedProject", "captureSource", "pendingWorkSessions", "workNotes"]);
   if (!state.extensionToken || !state.extensionExpiresAt || state.extensionExpiresAt <= Date.now() || !state.selectedProject?.id) {
     throw new Error("Sign in and select an assigned project before starting the timer.");
   }
   if (state.tracking) return state;
+  await syncPendingSessions();
+  const pending = (await chrome.storage.local.get("pendingWorkSessions")).pendingWorkSessions || [];
+  if (pending.some(item => !item.ownerId || item.ownerId === state.extensionUser?.id)) throw new Error("Sync your pending work time before starting a new session.");
+  // Verify the current browser session before starting a new tracking run.
+  const { apiBaseUrl } = await chrome.storage.local.get("apiBaseUrl");
+  let limit;
+  try {
+    const response = await fetch(`${apiBaseUrl}/api/auth/extension-session`, {
+      headers: { Authorization: `Bearer ${state.extensionToken}` }, signal: AbortSignal.timeout(15000),
+    });
+    if (response.status === 401) throw new Error("Your extension session was replaced. Sign in again.");
+    if (!response.ok) throw new Error("Could not verify your extension session.");
+    limit = (await response.json()).continuousLimitSeconds;
+  } catch (error) {
+    throw new Error(error.message || "Connect to the internet to start tracking.");
+  }
+  if (!Number.isFinite(limit) || limit <= 0) {
+    throw new Error("Could not verify the tracking limit.");
+  }
   const startedAt = new Date().toISOString();
-  const session = { action: "start", id: crypto.randomUUID(), projectId: state.selectedProject.id, startedAt, note: state.workNotes?.[state.selectedProject.id] || "" };
-  const pendingWorkSessions = Array.isArray(state.pendingWorkSessions) ? state.pendingWorkSessions : [];
-  await chrome.storage.local.set({ tracking: true, startedAt, segmentStartedAt: startedAt, activeWorkSessionId: session.id, trackingProject: state.selectedProject, pendingWorkSessions: [...pendingWorkSessions, session].slice(-1000) });
+  const deadline = new Date(startedAt).getTime() + limit * 1000;
+  const session = { action: "start", id: crypto.randomUUID(), ownerId: state.extensionUser?.id, projectId: state.selectedProject.id, startedAt, note: state.workNotes?.[state.selectedProject.id] || "" };
+  const pendingWorkSessions = Array.isArray(pending) ? pending : [];
+  await chrome.storage.local.set({ tracking: true, startedAt, trackingDeadline: deadline, segmentStartedAt: startedAt, activeWorkSessionId: session.id, trackingProject: state.selectedProject, pendingWorkSessions: [...pendingWorkSessions, session].slice(-1000) });
+  await chrome.alarms.create(LIMIT_ALARM, { when: deadline });
+  chrome.idle.setDetectionInterval(30 * 60);
   await updateTrackingIndicator(true);
   await scheduleNextScreenshot();
   await chrome.alarms.create(SESSION_ALARM, { periodInMinutes: SESSION_INTERVAL_MINUTES });
@@ -303,8 +328,14 @@ function startTracking() {
   });
 }
 
-async function syncPendingSessions() {
-  const state = await chrome.storage.local.get(["apiBaseUrl", "extensionToken", "extensionExpiresAt", "pendingWorkSessions"]);
+function syncPendingSessions() {
+  const next = sessionSyncQueue.then(syncPendingSessionsOnce, syncPendingSessionsOnce);
+  sessionSyncQueue = next.catch(() => {});
+  return next;
+}
+
+async function syncPendingSessionsOnce() {
+  const state = await chrome.storage.local.get(["apiBaseUrl", "extensionToken", "extensionExpiresAt", "extensionUser", "pendingWorkSessions"]);
   if (!state.apiBaseUrl || !state.extensionToken || !state.extensionExpiresAt || state.extensionExpiresAt <= Date.now()) return;
   const pending = Array.isArray(state.pendingWorkSessions) ? state.pendingWorkSessions : [];
   if (!pending.length) {
@@ -312,6 +343,7 @@ async function syncPendingSessions() {
     return;
   }
   for (const session of pending) {
+    if (session.ownerId && session.ownerId !== state.extensionUser?.id) continue;
     try {
       const response = await fetch(`${state.apiBaseUrl}/api/work-diary/sessions`, {
         method: "POST",
@@ -320,12 +352,16 @@ async function syncPendingSessions() {
         signal: AbortSignal.timeout(15000),
       });
       if (!response.ok) {
+        if (response.status === 401) {
+          await invalidateExtensionSession();
+          return;
+        }
         await chrome.storage.local.set({ lastSessionSyncError: response.status === 401 ? "Sign in again to sync saved work time." : "Work hours could not sync yet. They will retry later." });
         if (response.status === 408 || response.status === 429 || response.status >= 500) await chrome.alarms.create(SYNC_RETRY_ALARM, { periodInMinutes: 5 });
         break;
       }
       const remaining = (await chrome.storage.local.get("pendingWorkSessions")).pendingWorkSessions || [];
-      await chrome.storage.local.set({ pendingWorkSessions: remaining.filter((item) => item.id !== session.id), lastSessionSyncError: "", lastSessionSyncedAt: new Date().toISOString() });
+      await chrome.storage.local.set({ pendingWorkSessions: remaining.filter((item) => item.id !== session.id || item.action !== session.action), lastSessionSyncError: "", lastSessionSyncedAt: new Date().toISOString() });
     } catch {
       await chrome.storage.local.set({ lastSessionSyncError: "Work hours will sync when the connection is available." });
       await chrome.alarms.create(SYNC_RETRY_ALARM, { periodInMinutes: 5 });
@@ -337,15 +373,58 @@ async function syncPendingSessions() {
   await syncPendingScreenshots();
 }
 
+// Revocation is immediate on the server. This browser signs out at its next
+// existing sync/check, without sending its queued data under another account.
+async function invalidateExtensionSession() {
+  const state = await chrome.storage.local.get(["captureSource", "pendingWorkSessions"]);
+  if (state.captureSource === "screen") await stopFullScreenCapture().catch(() => {});
+  await Promise.all([CAPTURE_ALARM, SESSION_ALARM, LIMIT_ALARM, SYNC_RETRY_ALARM, SCREENSHOT_SYNC_RETRY_ALARM].map(name => chrome.alarms.clear(name)));
+  await chrome.storage.local.set({
+    revokedPendingWorkSessions: state.pendingWorkSessions || [],
+    pendingWorkSessions: [], tracking: false, startedAt: null, segmentStartedAt: null,
+    trackingDeadline: null, activeWorkSessionId: null, trackingProject: null,
+    lastCaptureError: "This account signed in on another browser. Sign in again to track.",
+  });
+  await chrome.storage.local.remove(["extensionToken", "extensionExpiresAt", "extensionUser", "selectedProject"]);
+  await updateTrackingIndicator(false);
+}
+
+async function verifyTrackingSession() {
+  const state = await chrome.storage.local.get(["apiBaseUrl", "extensionToken", "tracking", "trackingDeadline"]);
+  if (!state.tracking) return false;
+  if (state.trackingDeadline && Date.now() >= state.trackingDeadline) {
+    await stopTracking(state.trackingDeadline);
+    await chrome.storage.local.set({ lastCaptureError: "12-hour tracking run ended. Start manually to continue." });
+    return false;
+  }
+  if (!state.apiBaseUrl || !state.extensionToken) return false;
+  try {
+    const response = await fetch(`${state.apiBaseUrl}/api/auth/extension-session?check=1`, {
+      headers: { Authorization: `Bearer ${state.extensionToken}` }, signal: AbortSignal.timeout(15000),
+    });
+    if (response.status === 401) { await invalidateExtensionSession(); return false; }
+  } catch { /* Keep local tracking during a connection outage. */ }
+  return true;
+}
+
+chrome.idle.onStateChanged.addListener(async state => {
+  if (state !== "idle" && state !== "locked") return;
+  const { tracking } = await chrome.storage.local.get("tracking");
+  if (!tracking) return;
+  await stopTracking();
+  await chrome.storage.local.set({ lastCaptureError: "Tracking stopped due to inactivity or screen lock. Start manually to continue." });
+});
+
 async function saveFinalSession(state, endedAt) {
   const segmentStartedAt = state.segmentStartedAt || state.startedAt;
   if (!state.tracking || !state.startedAt || !segmentStartedAt || !state.trackingProject?.id || !state.extensionUser?.id) return 0;
   const startedMs = new Date(segmentStartedAt).getTime();
   const endedMs = new Date(endedAt).getTime();
-  if (!Number.isFinite(startedMs) || !Number.isFinite(endedMs) || endedMs <= startedMs) return 0;
+  if (!Number.isFinite(startedMs) || !Number.isFinite(endedMs) || endedMs < startedMs) return 0;
   const pendingWorkSessions = Array.isArray(state.pendingWorkSessions) ? state.pendingWorkSessions : [];
   const session = {
     action: state.activeWorkSessionId ? "stop" : "complete",
+    ownerId: state.extensionUser.id,
     id: state.activeWorkSessionId || crypto.randomUUID(),
     projectId: state.trackingProject.id,
     startedAt: new Date(startedMs).toISOString(),
@@ -385,20 +464,22 @@ function saveCompletedSegments() {
     }
     if (!added.length) return 0;
     const pendingWorkSessions = Array.isArray(state.pendingWorkSessions) ? state.pendingWorkSessions : [];
-    await chrome.storage.local.set({ segmentStartedAt: new Date(cursor).toISOString(), activeWorkSessionId, pendingWorkSessions: [...pendingWorkSessions, ...added].slice(-1000) });
+    await chrome.storage.local.set({ segmentStartedAt: new Date(cursor).toISOString(), activeWorkSessionId, pendingWorkSessions: [...pendingWorkSessions, ...added.map(item => ({ ...item, ownerId: state.extensionUser.id }))].slice(-1000) });
     await syncPendingSessions();
     return added.length;
   });
 }
 
-function stopTracking() {
+function stopTracking(endTime = Date.now()) {
   return serializeSessionOperation(async () => {
-  const state = await chrome.storage.local.get(["tracking", "startedAt", "segmentStartedAt", "activeWorkSessionId", "trackingProject", "extensionUser", "pendingWorkSessions", "workNotes", "captureSource"]);
+  const state = await chrome.storage.local.get(["tracking", "startedAt", "trackingDeadline", "segmentStartedAt", "activeWorkSessionId", "trackingProject", "extensionUser", "pendingWorkSessions", "workNotes", "captureSource"]);
   if (state.captureSource === "screen") await stopFullScreenCapture();
   await chrome.alarms.clear(CAPTURE_ALARM);
   await chrome.alarms.clear(SESSION_ALARM);
-  await saveFinalSession(state, new Date().toISOString());
-  await chrome.storage.local.set({ tracking: false, startedAt: null, segmentStartedAt: null, activeWorkSessionId: null, trackingProject: null });
+  await chrome.alarms.clear(LIMIT_ALARM);
+  const cutoff = Math.min(typeof endTime === "number" ? endTime : Date.now(), state.trackingDeadline || Infinity);
+  await saveFinalSession(state, new Date(cutoff).toISOString());
+  await chrome.storage.local.set({ tracking: false, startedAt: null, trackingDeadline: null, segmentStartedAt: null, activeWorkSessionId: null, trackingProject: null });
   await updateTrackingIndicator(false);
   await syncPendingSessions();
   await syncPendingScreenshots();
@@ -410,7 +491,12 @@ chrome.runtime.onInstalled.addListener(async () => {
   await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
   await chrome.alarms.clear("visionary-session-sync");
   await chrome.storage.local.remove("workSessions");
-  const state = await chrome.storage.local.get(["tracking", "captureSource"]);
+  let state = await chrome.storage.local.get(["tracking", "captureSource", "trackingDeadline", "segmentStartedAt", "startedAt"]);
+  if (state.tracking && !state.trackingDeadline) {
+    const checkpoint = new Date(state.segmentStartedAt || state.startedAt).getTime();
+    await stopTracking(Number.isFinite(checkpoint) ? checkpoint : Date.now());
+    state = { ...state, tracking: false };
+  }
   await updateTrackingIndicator(Boolean(state.tracking));
   if (state.tracking) {
     if (state.captureSource !== "screen") await scheduleNextScreenshot();
@@ -434,19 +520,25 @@ chrome.runtime.onStartup.addListener(async () => {
   await chrome.alarms.clear("visionary-session-sync");
   const state = await chrome.storage.local.get(["tracking", "captureSource"]);
   await updateTrackingIndicator(Boolean(state.tracking));
-  if (state.tracking && state.captureSource === "screen") {
-    await stopTracking();
-    await chrome.storage.local.set({ lastCaptureError: "Full-screen tracking stopped when Chrome restarted. Start again to choose a screen." });
-  } else if (state.tracking) {
-    await scheduleNextScreenshot();
-    await chrome.alarms.create(SESSION_ALARM, { periodInMinutes: SESSION_INTERVAL_MINUTES });
-    await saveCompletedSegments();
+  if (state.tracking) {
+    const saved = await chrome.storage.local.get(["segmentStartedAt", "startedAt"]);
+    const lastCheckpoint = new Date(saved.segmentStartedAt || saved.startedAt).getTime();
+    await stopTracking(Number.isFinite(lastCheckpoint) ? lastCheckpoint : Date.now());
+    await chrome.storage.local.set({ lastCaptureError: "Tracking stopped when Chrome restarted. Start manually to continue." });
   }
   await syncPendingSessions();
   await syncPendingScreenshots();
 });
 
 chrome.alarms.onAlarm.addListener(async (alarm) => {
+  if (alarm.name === LIMIT_ALARM) {
+    const { tracking, trackingDeadline } = await chrome.storage.local.get(["tracking", "trackingDeadline"]);
+    if (tracking) {
+      await stopTracking(trackingDeadline || Date.now());
+      await chrome.storage.local.set({ lastCaptureError: "12-hour tracking run ended. Start manually to continue." });
+    }
+    return;
+  }
   if (alarm.name === SCREENSHOT_SYNC_RETRY_ALARM) {
     await syncPendingScreenshots();
     return;
@@ -463,10 +555,11 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
       await chrome.storage.local.set({ lastCaptureError: "Your extension session expired. Sign in again to continue tracking." });
       return;
     }
-    await saveCompletedSegments();
+    if (await verifyTrackingSession()) await saveCompletedSegments();
     return;
   }
   if (alarm.name !== CAPTURE_ALARM) return;
+  if (!(await verifyTrackingSession())) return;
   const { tracking, extensionExpiresAt, captureSource } = await chrome.storage.local.get(["tracking", "extensionExpiresAt", "captureSource"]);
   if (!tracking) return;
   if (captureSource === "screen") return;
@@ -506,6 +599,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   if (action === "process-fullscreen-screenshot") {
     (async () => {
+      if (!(await verifyTrackingSession())) return { screenshotCount: 0 };
       const screenshotCount = await pruneScreenshots();
       await chrome.storage.local.set({ screenshotCount, lastCaptureAt: message.capturedAt, lastCaptureError: "" });
       await playScreenshotAlert();

@@ -1,0 +1,6 @@
+CREATE TABLE "MediaAsset" (
+  "path" TEXT NOT NULL,
+  "alt" TEXT NOT NULL DEFAULT '',
+  "updatedAt" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT "MediaAsset_pkey" PRIMARY KEY ("path")
+);
