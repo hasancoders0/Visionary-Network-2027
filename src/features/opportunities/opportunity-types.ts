@@ -14,6 +14,7 @@ export type OpportunityContact = {
 };
 
 export type OpportunityFollowUpSlot = {
+  id?: string;
   active: boolean;
   date: string;
 };

@@ -20,7 +20,7 @@ type EditorData = {
   clients: { id: string; fullName: string; companyName: string | null; email: string | null; phone: string | null }[];
   services: { id: string; title: string }[];
   owners: { id: string; name: string; hour: number }[];
-  opportunity: null | { id: string; projectId: string | null; leadId: string | null; clientId: string | null; serviceId: string | null; serviceTypeSnapshot: string | null; ownerId: string; currency: string; estimatedValue: string; stage: string; notes: string; followUps: { date: string; status: string }[] };
+  opportunity: null | { id: string; projectId: string | null; leadId: string | null; clientId: string | null; serviceId: string | null; serviceTypeSnapshot: string | null; ownerId: string; currency: string; estimatedValue: string; stage: string; notes: string; followUps: { id: string; date: string; status: string; hour: number }[] };
 };
 const field = "mt-2 h-11 w-full rounded-md border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:bg-slate-50";
 const label = "block text-xs font-semibold text-slate-700";
@@ -42,6 +42,7 @@ export function OpportunityForm({ id, mode = "new" }: { id?: string; mode?: "new
   const [notes, setNotes] = useState("");
   const [followUps, setFollowUps] = useState(defaultFollowUpDates);
   const [notificationHour, setNotificationHour] = useState<number | null>(null);
+  const [initialHour, setInitialHour] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [revisionRequested, setRevisionRequested] = useState(false);
@@ -71,6 +72,13 @@ export function OpportunityForm({ id, mode = "new" }: { id?: string; mode?: "new
         setCurrency(item?.currency ?? "USD");
         setValue(item?.estimatedValue ?? "");
         setNotes(item?.notes ?? "");
+        if (item) {
+          const scheduled = item.followUps.filter((slot) => slot.status === "SCHEDULED");
+          const slots = scheduled.map((slot) => ({ id: slot.id, active: true, date: slot.date }));
+          const available = defaultFollowUpDates().filter((slot) => !slots.some((existing) => existing.date === slot.date));
+          setFollowUps([...slots, ...available.slice(0, Math.max(0, 5 - slots.length)).map((slot) => ({ ...slot, active: false }))]);
+          setInitialHour(scheduled[0]?.hour ?? null);
+        }
         setData(result);
       }).catch((reason: unknown) => {
         if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Could not load opportunity.");
@@ -87,7 +95,7 @@ export function OpportunityForm({ id, mode = "new" }: { id?: string; mode?: "new
     try {
       const [contactType, contactId] = contact.split(":");
       const response = await dashboardFetch("/api/opportunity-editor", { method: mode === "edit" ? "PUT" : "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, contactType, contactId, serviceId, ownerId, currency, estimatedValue: value, notes: sanitizeRichHtml(notes), notificationHour: notificationHour ?? data?.owners.find(owner => owner.id === ownerId)?.hour ?? 9, followUps: followUps.filter((slot) => slot.active && slot.date).map((slot) => slot.date) }) });
+        body: JSON.stringify({ id, contactType, contactId, serviceId, ownerId, currency, estimatedValue: value, notes: sanitizeRichHtml(notes), notificationHour: mode === "edit" ? notificationHour : notificationHour ?? data?.owners.find(owner => owner.id === ownerId)?.hour ?? 9, followUps: mode === "edit" ? followUps : followUps.filter((slot) => slot.active && slot.date).map((slot) => slot.date) }) });
       const result = await response.json() as { id?: string; error?: string };
       if (!response.ok || !result.id) throw new Error(result.error || "Could not save opportunity.");
       router.push("/opportunities/" + result.id);
@@ -139,9 +147,9 @@ export function OpportunityForm({ id, mode = "new" }: { id?: string; mode?: "new
       <section>
         <div className="flex flex-wrap items-start justify-between gap-4">
           {sectionTitle("03", "Follow-ups", "Scheduled reminders for this opportunity.")}
-          {mode === "new" && <div className="flex items-center gap-2"><span className={label}>Reminder hour</span><HourPicker value={notificationHour ?? data.owners.find(owner => owner.id === ownerId)?.hour ?? 9} onChange={setNotificationHour}/></div>}
+          {!readOnly && <div className="flex items-center gap-2"><span className={label}>Reminder hour</span><HourPicker value={notificationHour ?? (mode === "edit" ? initialHour : null) ?? data.owners.find(owner => owner.id === ownerId)?.hour ?? 9} onChange={setNotificationHour}/></div>}
         </div>
-        {mode === "new" ? <div className="mt-5"><OpportunityFollowUpFields value={followUps} onChange={setFollowUps}/></div> :
+        {!readOnly ? <div className="mt-5"><OpportunityFollowUpFields value={followUps} onChange={setFollowUps}/>{mode === "edit" && <p className="mt-2 text-xs text-slate-500">Unchecking a scheduled follow-up cancels it. Changing the reminder hour applies to all scheduled follow-ups.</p>}</div> :
           <div className="mt-4 space-y-2 text-sm text-slate-600">{data.opportunity?.followUps.length ? data.opportunity.followUps.map((slot, index) => <p key={index}>{slot.date} · {slot.status}</p>) : <p>No follow-ups scheduled.</p>}<Link href="/apps/follow-ups" className="text-xs font-semibold text-primary">Manage follow-ups</Link></div>}
       </section>
       {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
