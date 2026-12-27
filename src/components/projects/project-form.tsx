@@ -216,7 +216,7 @@ export function ProjectForm({ projectId, defaultCurrency = "USD" }: { projectId?
 
       <section className="border-b border-slate-200 pb-8">
         <SectionTitle number="02" title="Status and timeline" description="Set the delivery stage and project dates." />
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <label className={labelClass}>Status <select disabled={editingProject?.status === "In Review"} value={status} onChange={(event) => setStatus(event.target.value as (typeof projectStatuses)[number])} className={inputClass}>{(editingProject?.status === "In Review" ? ["Planning"] : projectStatuses).map((option) => <option key={option}>{option}</option>)}</select>{editingProject?.status === "In Review" && <span className="mt-1 block text-xs text-slate-500">Approval moves this request to Planning.</span>}</label>
           <label className={labelClass}>Start date <span className="text-rose-500">*</span><CalendarDatePicker required value={startDate} onChange={setStartDate} className={dateInputClass} ariaLabel="Start date" /></label>
           <label className={labelClass}>Completion date{status === "Completed" && <span className="text-rose-500"> *</span>}<CalendarDatePicker required={status === "Completed"} min={startDate} value={completionDate} onChange={setCompletionDate} className={dateInputClass} ariaLabel="Completion date" /></label>
