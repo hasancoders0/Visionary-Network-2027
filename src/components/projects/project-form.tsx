@@ -249,7 +249,7 @@ export function ProjectForm({ projectId, defaultCurrency = "USD" }: { projectId?
       {error && <p role="alert" className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">{error}</p>}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Link href={editingProject ? `/projects/${encodeURIComponent(editingProject.data.projectSlug || editingProject.id)}` : "/projects"} className="inline-flex h-10 items-center justify-center rounded-md border border-slate-200 px-4 text-xs font-semibold text-slate-600 hover:bg-slate-50">Cancel</Link><button type="submit" disabled={saving || teamLoading} className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white transition hover:bg-primary-hover disabled:cursor-wait disabled:opacity-60"><BriefcaseBusiness size={14}/>{saving ? "Saving changes…" : editingProject?.status === "In Review" ? "Approve and move to Planning" : editingProject ? "Save changes" : "Create project"}</button></div>
     </form>}
-    rightPanel={<ProjectDetailsPanel project={previewProject} />}
+    rightPanel={<ProjectDetailsPanel project={previewProject} showBrief={false} />}
   />;
 }
 
