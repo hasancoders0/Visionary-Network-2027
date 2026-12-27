@@ -6,13 +6,16 @@ export function siteOrigin() {
   if (value) {
     try {
       const url = new URL(value);
-      if (url.protocol === "https:" || (url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname))) return url.origin;
+      const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+      if ((url.protocol === "https:" && (!local || process.env.NODE_ENV !== "production")) ||
+          (url.protocol === "http:" && local && process.env.NODE_ENV !== "production")) return url.origin;
     } catch {}
   }
-  return "http://localhost:3000";
+  return process.env.NODE_ENV === "production" ? "https://vnet-it.com" : "http://localhost:3000";
 }
 export function indexableSite() {
-  return process.env.NODE_ENV !== "production" || siteOrigin().startsWith("https://");
+  return process.env.SITE_INDEXING_DISABLED !== "true" &&
+    (process.env.NODE_ENV !== "production" || siteOrigin().startsWith("https://"));
 }
 export function absoluteUrl(value: string) {
   try { return new URL(value, siteOrigin()).toString(); } catch { return siteOrigin(); }

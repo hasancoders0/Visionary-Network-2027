@@ -1,12 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-
-gsap.registerPlugin(ScrollTrigger);
-
-const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+import { useEffect, useRef, type ReactNode } from "react";
 
 type ScrollRevealProps = {
   children: ReactNode;
@@ -17,38 +11,29 @@ type ScrollRevealProps = {
 export function ScrollReveal({ children, className, stagger = 0 }: ScrollRevealProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
-  useIsomorphicLayoutEffect(() => {
+  useEffect(() => {
     const container = containerRef.current;
-    if (!container) return;
-
-    const media = gsap.matchMedia();
-    media.add("(prefers-reduced-motion: no-preference)", () => {
-      const items = gsap.utils.toArray<HTMLElement>("[data-scroll-reveal]", container);
-      items.forEach((item, index) => {
-        gsap.fromTo(item, {
-          autoAlpha: 0,
-          y: 18,
-          scale: 0.99,
-          transformOrigin: "50% 100%",
-        }, {
-          autoAlpha: 1,
-          y: 0,
-          scale: 1,
-          duration: 0.55,
-          delay: (index % 3) * stagger,
-          ease: "power3.out",
-          scrollTrigger: {
-            trigger: item,
-            start: "top 90%",
-            once: true,
-          },
-          immediateRender: false,
-        });
-      });
-    }, container);
-
-    return () => media.revert();
-  }, []);
+    if (!container || !("IntersectionObserver" in window) ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const items = Array.from(container.querySelectorAll<HTMLElement>("[data-scroll-reveal]"));
+    const animations: Animation[] = [];
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const item = entry.target as HTMLElement;
+        observer.unobserve(item);
+        const index = items.indexOf(item);
+        animations.push(item.animate(
+          [{ opacity: 0.7, transform: "translateY(12px)" }, { opacity: 1, transform: "translateY(0)" }],
+          { duration: 450, delay: (index % 3) * stagger * 1000, easing: "ease-out" }
+        ));
+      }
+    }, { rootMargin: "0px 0px -5% 0px" });
+    items.forEach(item => {
+      if (item.getBoundingClientRect().top >= window.innerHeight) observer.observe(item);
+    });
+    return () => { observer.disconnect(); animations.forEach(animation => animation.cancel()); };
+  }, [stagger]);
 
   return <div ref={containerRef} className={className}>{children}</div>;
 }

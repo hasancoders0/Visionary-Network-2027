@@ -53,7 +53,7 @@ export function SiteFooter({ settings }: { settings: SiteSettingsView }) {
             </div>
           ))}
         </div>
-        <div className="flex flex-col gap-3 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 pt-6 text-xs text-slate-300 sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} {settings.siteTitle}. All rights reserved.</p>
           <div className="flex flex-wrap gap-4">{Object.entries(settings.socialLinks).filter(([, url]) => Boolean(url)).map(([name, url]) => <a key={name} href={url} target="_blank" rel="noreferrer" className="capitalize hover:text-white">{name}</a>)}</div>
         </div>

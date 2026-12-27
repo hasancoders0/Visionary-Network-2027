@@ -1,4 +1,5 @@
 import { createTransport } from "nodemailer";
+import { randomUUID } from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
 import { getPrismaClient } from "@/lib/database/prisma";
 import { getMailboxConfig, connectMailbox, resolveFolderPath } from "@/lib/email/mailbox";
@@ -6,7 +7,7 @@ import { getMailboxConfig, connectMailbox, resolveFolderPath } from "@/lib/email
 const escape = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 export async function enqueueInquiryMail(tx: Prisma.TransactionClient, inquiryId: string) {
-  await tx.$executeRaw`INSERT INTO "InquiryMailOutbox" ("inquiryId", "kind") VALUES (${inquiryId}::uuid, 'ADMIN'), (${inquiryId}::uuid, 'CONFIRMATION') ON CONFLICT ("inquiryId", "kind") DO NOTHING`;
+  await tx.$executeRaw`INSERT INTO "InquiryMailOutbox" ("id", "inquiryId", "kind") VALUES (${randomUUID()}::uuid, ${inquiryId}::uuid, 'ADMIN'), (${randomUUID()}::uuid, ${inquiryId}::uuid, 'CONFIRMATION') ON CONFLICT ("inquiryId", "kind") DO NOTHING`;
 }
 
 export async function processInquiryMail(inquiryId?: string) {

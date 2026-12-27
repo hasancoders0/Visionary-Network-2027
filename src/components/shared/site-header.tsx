@@ -91,7 +91,7 @@ export function SiteHeader({ settings }: { settings: SiteSettingsView }) {
           onClick={closeMenu}
           className={"absolute inset-0 bg-slate-950/45 transition-opacity duration-300 motion-reduce:transition-none " + (menuOpen ? "opacity-100" : "opacity-0")}
         />
-        <aside
+        <div
           id="mobile-site-menu"
           role="dialog"
           aria-modal={menuOpen}
@@ -135,7 +135,7 @@ export function SiteHeader({ settings }: { settings: SiteSettingsView }) {
             <ShimmerButton href="/project-request" fullWidth icon={<ArrowUpRight size={16} aria-hidden="true" />}>Start a project</ShimmerButton>
             <p className="mt-3 text-center text-[11px] text-slate-400">Web · SEO · Digital growth</p>
           </div>
-        </aside>
+        </div>
       </div>
     </>
   );

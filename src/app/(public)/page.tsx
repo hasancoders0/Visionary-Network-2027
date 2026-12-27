@@ -226,7 +226,7 @@ export default function PublicHomePage() {
                 <Link key={service.title} href={"/services/" + serviceSlugs[service.visual]} className="group relative isolate flex flex-col overflow-hidden rounded-md border border-slate-200 bg-white p-5 transition duration-250 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-lg hover:shadow-blue-950/[.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:p-6">
                   <ServiceCardArtwork visual={service.visual} />
                   
-                  <span className="flex items-center justify-between"><span className="text-[10px] font-bold tracking-[.16em] text-slate-400">0{index + 1}</span><span className="flex size-9 items-center justify-center border border-blue-100 bg-blue-50/90 text-primary transition-colors group-hover:border-blue-200 group-hover:bg-blue-100"><Icon size={17} /></span></span>
+                  <span className="flex items-center justify-between"><span className="text-[10px] font-bold tracking-[.16em] text-slate-600">0{index + 1}</span><span className="flex size-9 items-center justify-center border border-blue-100 bg-blue-50/90 text-primary transition-colors group-hover:border-blue-200 group-hover:bg-blue-100"><Icon size={17} /></span></span>
                   <h3 className="mt-4 font-heading text-base font-bold leading-5 text-slate-900 transition-colors group-hover:text-primary">{service.title}</h3>
                   <p className="mt-2 max-w-sm text-sm leading-6 text-foreground-muted">{service.description}</p>
                   <span className="mt-auto inline-flex items-center gap-1.5 pt-4 text-xs font-bold text-primary">Learn more <ArrowUpRight size={13} className="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" /></span>
@@ -260,7 +260,7 @@ export default function PublicHomePage() {
               );
             })}
           </ScrollReveal>
-          <p className="mt-3 text-center text-[11px] text-slate-400">Illustrative project concepts, not client case studies.</p>
+          <p className="mt-3 text-center text-[11px] text-slate-600">Illustrative project concepts, not client case studies.</p>
         </div>
       </section>
 

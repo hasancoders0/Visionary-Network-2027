@@ -2,12 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUpRight, BarChart3, Check, Globe2, Search, Sparkles } from "lucide-react";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SectionHeading } from "@/components/public/public-page";
 import { ShimmerButton } from "@/components/ui/shimmer-button";
-
-gsap.registerPlugin(ScrollTrigger);
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
@@ -98,34 +94,39 @@ export function HomepageScrollStory() {
     const section = sectionRef.current;
     if (!section) return;
 
-    const media = gsap.matchMedia(section);
-    media.add("(min-width: 1024px)", () => {
-      const steps = gsap.utils.toArray<HTMLElement>("[data-journey-step]", section);
-      steps.forEach((step, index) => {
-        ScrollTrigger.create({
-          trigger: step,
-          start: "top 58%",
-          end: "bottom 58%",
-          onEnter: () => setActiveChapter(index),
-          onEnterBack: () => setActiveChapter(index),
-        });
-      });
-    });
-
-    return () => media.revert();
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    let observer: IntersectionObserver | undefined;
+    const observe = () => {
+      observer?.disconnect();
+      if (!desktop.matches || !("IntersectionObserver" in window)) return;
+      const steps = Array.from(section.querySelectorAll<HTMLElement>("[data-journey-step]"));
+      observer = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) setActiveChapter(steps.indexOf(entry.target as HTMLElement));
+        }
+      }, { rootMargin: `-${Math.floor(window.innerHeight * 0.45)}px 0px` });
+      steps.forEach(step => observer!.observe(step));
+    };
+    observe();
+    desktop.addEventListener("change", observe);
+    window.addEventListener("resize", observe);
+    return () => {
+      observer?.disconnect();
+      desktop.removeEventListener("change", observe);
+      window.removeEventListener("resize", observe);
+    };
   }, []);
 
   useIsomorphicLayoutEffect(() => {
     const visual = visualRef.current;
     if (!visual || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-    const tween = gsap.fromTo(
-      visual,
-      { autoAlpha: 0.45, y: 12 },
-      { autoAlpha: 1, y: 0, duration: 0.45, ease: "power2.out", overwrite: true },
+    const tween = visual.animate(
+      [{ opacity: 0.65, transform: "translateY(12px)" }, { opacity: 1, transform: "translateY(0)" }],
+      { duration: 450, easing: "ease-out" }
     );
     return () => {
-      tween.kill();
+      tween.cancel();
     };
   }, [activeChapter]);
 

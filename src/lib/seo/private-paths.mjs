@@ -5,5 +5,5 @@ export const privatePathRoots = [
   "my-projects", "my-taskboard", "my-won-projects", "opportunities", "profile",
   "project-requests", "projects", "settings", "shared-invoices", "system-settings",
   "tasks", "team-management", "time-tracker", "todo", "work-diary",
-  "login", "reset-account", "register", "api",
+  "login", "reset-account", "register", "api", "db-status",
 ];

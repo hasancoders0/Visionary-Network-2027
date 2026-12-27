@@ -17,7 +17,8 @@ async function connect() {
 
 async function schema(client: Client) {
   const columns = (await client.query<Column>(`
-    SELECT c.table_name, c.column_name, c.is_generated AS generated, c.is_identity AS identity
+    SELECT c.table_name, c.column_name,
+      COALESCE(to_jsonb(c)->>'is_generated', 'NEVER') AS generated, c.is_identity AS identity
     FROM information_schema.columns c
     JOIN information_schema.tables t ON t.table_schema=c.table_schema AND t.table_name=c.table_name
     WHERE c.table_schema='public' AND t.table_type='BASE TABLE' AND c.table_name <> '_prisma_migrations'

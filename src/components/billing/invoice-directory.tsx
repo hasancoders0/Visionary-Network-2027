@@ -1,5 +1,5 @@
-import { useSystemPreferences } from "@/components/settings/system-preferences";
 "use client";
+import { useSystemPreferences } from "@/components/settings/system-preferences";
 import { dashboardFetch } from "@/features/dashboard/dashboard-cache";
 
 import Link from "next/link";
