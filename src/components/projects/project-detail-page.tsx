@@ -16,6 +16,7 @@ import { ProjectPageSkeleton } from "@/components/projects/project-page-skeleton
 import { ProjectReviewActions } from "@/components/projects/project-review-actions";
 
 export function ProjectDetailPage({ projectId, canEditWorkDiary }: { projectId: string; canEditWorkDiary: boolean }) {
+  const [view, setView] = useState<"tasks" | "brief" | "diary">("tasks");
   const [project, setProject] = useState<WorkspaceRecord | null>(null);
   const [progress, setProgress] = useState<ProjectTaskProgress | null>(null);
   const [workDiarySummary, setWorkDiarySummary] = useState<ProjectWorkDiarySummary | null>(null);
@@ -58,9 +59,21 @@ export function ProjectDetailPage({ projectId, canEditWorkDiary }: { projectId: 
     rightPanelLabel="Project details"
     rightPanelBreakpoint="xl"
     leftPanel={<>
-      <section aria-labelledby="project-workspace-heading" className="min-w-0 min-h-[320px] flex-1"><ProjectWorkspace projectId={project.id} onProgressChange={setProgress} canWork={data.canWork === "true"} /></section>
-      {data.canWork === "true" && <section aria-label="Project work diary" className="min-w-0 border-t border-slate-200 pt-5"><ProjectWorkDiary projectId={project.id} projectStartDate={data.startDate} canEditManual={canEditWorkDiary} onSummaryChange={handleWorkDiarySummary} /></section>}
+      <label className="mb-5 flex w-fit max-w-full flex-col gap-1.5 text-xs font-semibold text-slate-700">
+        Project view
+        <select value={view} onChange={(event) => setView(event.target.value as typeof view)} className="h-10 min-w-44 rounded-md border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10">
+          <option value="tasks">Project Task</option>
+          <option value="brief">Project Brief</option>
+          <option value="diary" disabled={data.canWork !== "true"}>Work Diary</option>
+        </select>
+      </label>
+      <section hidden={view !== "tasks"} aria-label="Project tasks" className="min-w-0 min-h-[320px] flex-1"><ProjectWorkspace projectId={project.id} onProgressChange={setProgress} canWork={data.canWork === "true"} /></section>
+      {view === "brief" && <section aria-label="Project brief" className="min-w-0 flex-1">
+        <h2 className="mb-4 text-base font-bold text-slate-900">Project Brief</h2>
+        {data.description ? <div className="prose prose-sm max-w-none break-words text-slate-700" dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(data.description) }} /> : <p className="text-sm text-slate-500">No project brief added.</p>}
+      </section>}
+      {data.canWork === "true" && <section hidden={view !== "diary"} aria-label="Project work diary" className="min-w-0 flex-1"><ProjectWorkDiary projectId={project.id} projectStartDate={data.startDate} canEditManual={canEditWorkDiary} onSummaryChange={handleWorkDiarySummary} /></section>}
     </>}
-    rightPanel={<><ProjectDetailsPanel project={project} workDiarySummary={workDiarySummary} editHref={canEditWorkDiary ? `/projects/${encodeURIComponent(data.projectSlug || project.id)}/edit` : undefined} />{canEditWorkDiary && data.budgetType.toLowerCase() !== "no budget" && <Link href={`/invoices/new?projectId=${encodeURIComponent(project.id)}`} className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white hover:bg-primary-hover"><ReceiptText size={15}/>Generate invoice</Link>}{project.status === "In Review" && <ProjectReviewActions projectId={project.id} admin={canEditWorkDiary}/>}</>}
+    rightPanel={<><ProjectDetailsPanel project={project} showBrief={false} workDiarySummary={workDiarySummary} editHref={canEditWorkDiary ? `/projects/${encodeURIComponent(data.projectSlug || project.id)}/edit` : undefined} />{canEditWorkDiary && data.budgetType.toLowerCase() !== "no budget" && <Link href={`/invoices/new?projectId=${encodeURIComponent(project.id)}`} className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white hover:bg-primary-hover"><ReceiptText size={15}/>Generate invoice</Link>}{project.status === "In Review" && <ProjectReviewActions projectId={project.id} admin={canEditWorkDiary}/>}</>}
   />;
 }

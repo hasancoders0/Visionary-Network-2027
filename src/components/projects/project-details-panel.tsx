@@ -18,7 +18,7 @@ function formatWorkTime(seconds?: number) {
   return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
 }
 
-export function ProjectDetailsPanel({ project, showViewProjectButton = false, editHref, workDiarySummary, compactBrief = false }: { project: WorkspaceRecord; showViewProjectButton?: boolean; editHref?: string; workDiarySummary?: ProjectWorkDiarySummary | null; compactBrief?: boolean }) {
+export function ProjectDetailsPanel({ project, showViewProjectButton = false, editHref, workDiarySummary, compactBrief = false, showBrief = true }: { project: WorkspaceRecord; showViewProjectButton?: boolean; editHref?: string; workDiarySummary?: ProjectWorkDiarySummary | null; compactBrief?: boolean; showBrief?: boolean }) {
   const { data } = project;
   const internal = data.workType === "INTERNAL" || data.budgetType === "No budget";
   const teamMembers = parseProjectTeam(data.teamMembers);
@@ -79,7 +79,7 @@ export function ProjectDetailsPanel({ project, showViewProjectButton = false, ed
         {teamMembers.length ? <ul className="mt-2 space-y-2">{teamMembers.map((member, index) => <li key={member.id || `${member.name}-${index}`} className="flex items-center justify-between gap-3 py-1"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-800">{member.name}</p>{(member.title || member.role) && <p className="mt-0.5 truncate text-xs text-slate-500">{[member.title, member.role].filter(Boolean).join(" · ")}</p>}</div>{member.id && <Link href={`/team-management/${encodeURIComponent(member.id)}`} className="shrink-0 text-xs font-semibold text-primary underline-offset-4 hover:underline">Preview</Link>}</li>)}</ul> : <p className="mt-2 text-xs text-slate-500">No team members assigned.</p>}
       </div>
 
-      {data.description && <div className="border-t border-slate-200 pt-5"><h2 className="text-sm font-bold text-slate-900">Project brief</h2><div className={compactBrief ? "mt-3 line-clamp-3 break-words text-sm leading-5 text-slate-700 [&_p]:m-0 [&_img]:hidden" : "prose prose-sm mt-3 max-w-none break-words text-slate-700"} dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(data.description) }} /></div>}
+      {showBrief && data.description && <div className="border-t border-slate-200 pt-5"><h2 className="text-sm font-bold text-slate-900">Project brief</h2><div className={compactBrief ? "mt-3 line-clamp-3 break-words text-sm leading-5 text-slate-700 [&_p]:m-0 [&_img]:hidden" : "prose prose-sm mt-3 max-w-none break-words text-slate-700"} dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(data.description) }} /></div>}
 
       <div className="border-t border-slate-200 pt-5">
         <div className="flex items-center gap-2"><Link2 size={15} className="text-primary" /><h2 className="text-sm font-bold text-slate-900">Project assets</h2></div>
