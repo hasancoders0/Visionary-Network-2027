@@ -27,7 +27,7 @@ function ProjectPreviewWithTime({ project, showViewActions }: { project: Workspa
     return () => controller.abort();
   }, [project.id]);
   return <>
-    <ProjectDetailsPanel project={project} showViewProjectButton={showViewActions} workDiarySummary={summary} />
+    <ProjectDetailsPanel project={project} showViewProjectButton={showViewActions} workDiarySummary={summary} compactBrief />
     {!showViewActions && project.status === "In Review" && <ProjectReviewActions projectId={project.id} admin={false} />}
   </>;
 }
