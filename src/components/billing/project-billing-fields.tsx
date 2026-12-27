@@ -49,7 +49,7 @@ export function ProjectBillingFields({ value, onChange, budget, onBudget, curren
     <div className="grid gap-4 sm:grid-cols-2">
       <label className={label}>Billing type
         <select className={field} value={type} onChange={e => changeType(e.target.value as ProjectBillingType)}>
-          {Object.entries(projectBillingLabels).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+          {Object.entries(projectBillingLabels).filter(([key]) => key !== "NONE").map(([key, name]) => <option key={key} value={key}>{name}</option>)}
         </select>
       </label>
       {type !== "NONE" && <label className={label}>Currency

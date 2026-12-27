@@ -9,6 +9,7 @@ import { RichContentEditor, sanitizeRichHtml } from "@/components/cms/rich-conte
 import { WorkspacePageLayout } from "@/components/layouts/workspace-page-layout";
 import { CmsPageSkeleton } from "@/components/cms/cms-page-skeleton";
 import { ImageGalleryField, ImageSourceField, type GalleryAsset } from "@/components/shared/image-source-field";
+import { useDeleteConfirmation } from "@/components/ui/delete-confirmation-provider";
 
 type PackageKey = "basic" | "standard" | "premium";
 type OfferPackage = { name: string; description: string; price: string; deliveryDays: string; revisions: string; features: string };
@@ -45,6 +46,7 @@ function requirementsToLines(value: unknown) {
 
 export function ServiceOfferEditorForm({ mode = "create", serviceId }: { mode?: "create" | "edit"; serviceId?: string }) {
   const router = useRouter();
+  const confirmDelete = useDeleteConfirmation();
   const [title, setTitle] = useState("");
   const [slug, setSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
@@ -189,7 +191,7 @@ export function ServiceOfferEditorForm({ mode = "create", serviceId }: { mode?: 
   }
 
   async function deleteService() {
-    if (!serviceId || !window.confirm(`Delete “${title}”? This action cannot be undone.`)) return;
+    if (!serviceId || !await confirmDelete({ title: "Delete service?", description: `“${title}” will be permanently deleted. This cannot be undone.`, confirmLabel: "Delete service" })) return;
     setSaveError("");
     setIsDeleting(true);
     try {

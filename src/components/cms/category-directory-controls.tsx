@@ -1,9 +1,10 @@
 "use client";
 import { dashboardFetch } from "@/features/dashboard/dashboard-cache";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 const contentTypes = ["Blogs", "Services", "Products", "Tools"] as const;
 type CategoryType = (typeof contentTypes)[number];
@@ -36,6 +37,7 @@ export function CategoryDirectoryTable() {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Category | null>(null);
   const [loadedType, setLoadedType] = useState<string | null>(null);
   const loading = loadedType !== activeType;
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -92,7 +94,7 @@ export function CategoryDirectoryTable() {
   }
 
   async function deleteCategory(category: Category) {
-    if (!window.confirm(`Delete “${category.name}”?`)) return;
+    setSaving(true);
     setError("");
     try {
       const response = await dashboardFetch("/api/cms/categories", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: category.id }) });
@@ -101,10 +103,13 @@ export function CategoryDirectoryTable() {
       setCategories((current) => current.filter((item) => item.id !== category.id));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not delete the category.");
+    } finally {
+      setSaving(false);
+      setDeleteTarget(null);
     }
   }
 
-  const columns = useMemo<DataTableColumn<Category>[]>(() => [{
+  const columns: DataTableColumn<Category>[] = [{
     id: "name",
     header: "Category",
     cell: (category) => editingId === category.id
@@ -121,9 +126,9 @@ export function CategoryDirectoryTable() {
   }, {
     id: "actions",
     header: "",
-    cell: (category) => <div className="flex justify-end gap-1"><button type="button" onClick={() => { setEditingId(category.id); setEditName(category.name); }} aria-label={`Edit ${category.name}`} title="Edit category" className="inline-flex size-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-primary"><Pencil size={14}/></button><button type="button" onClick={() => void deleteCategory(category)} aria-label={`Delete ${category.name}`} title="Delete category" className="inline-flex size-8 items-center justify-center rounded-md text-slate-500 hover:bg-rose-50 hover:text-rose-600"><Trash2 size={14}/></button></div>,
+    cell: (category) => <div className="flex justify-end gap-1"><button type="button" onClick={() => { setEditingId(category.id); setEditName(category.name); }} aria-label={`Edit ${category.name}`} title="Edit category" className="inline-flex size-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-primary"><Pencil size={14}/></button><button type="button" onClick={() => setDeleteTarget(category)} aria-label={`Delete ${category.name}`} title="Delete category" className="inline-flex size-8 items-center justify-center rounded-md text-slate-500 hover:bg-rose-50 hover:text-rose-600"><Trash2 size={14}/></button></div>,
     className: "w-24",
-  }], [activeType, editName, editingId, saving]);
+  }];
 
   const inlineRow = adding ? <tr>
     <td className="px-4 py-2.5">
@@ -151,6 +156,7 @@ export function CategoryDirectoryTable() {
       toolbarLeadingAction={<button type="button" onClick={() => { setAdding((current) => !current); setName(""); setError(""); }} aria-label={adding ? "Cancel adding category" : `Add ${activeType.toLowerCase()} category`} title={adding ? "Cancel" : `Add ${activeType.toLowerCase()} category`} className="inline-flex size-10 shrink-0 items-center justify-center rounded-md bg-primary text-white transition hover:bg-primary-hover">{adding ? <X size={17}/> : <Plus size={17}/>}</button>}
     />
     {error && <p role="alert" className="mt-2 text-xs text-rose-600">{error}</p>}
+    <ConfirmDialog open={Boolean(deleteTarget)} title="Delete category?" description={`“${deleteTarget?.name ?? ""}” will be permanently deleted. This cannot be undone.`} confirmLabel="Delete category" busy={saving} onCancel={() => setDeleteTarget(null)} onConfirm={() => { if (deleteTarget) void deleteCategory(deleteTarget); }}/>
   </div>;
 }
 

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/features/authentication/server-session";
 import { getPrismaClient } from "@/lib/database/prisma";
+import { INTERNAL_PROJECT_EMAIL } from "@/features/projects/project-work-type";
 
 export async function GET() {
   try {
@@ -34,7 +35,7 @@ export async function GET() {
       accountEmail: account.email,
     }));
 
-    const unregistered = await getPrismaClient().clientProfile.findMany({ where: { userId: null }, orderBy: { fullName: "asc" } });
+    const unregistered = await getPrismaClient().clientProfile.findMany({ where: { userId: null, OR: [{ email: null }, { email: { not: INTERNAL_PROJECT_EMAIL } }] }, orderBy: { fullName: "asc" } });
     const contacts = unregistered.map((profile) => ({ id: profile.id, userStatus: "UNREGISTERED", fullName: profile.fullName, email: profile.email, companyName: profile.companyName, phone: profile.phone, location: profile.location, source: profile.source, whatsappNumber: profile.whatsappNumber, registrationStatus: profile.registrationStatus, createdAt: profile.createdAt.toISOString(), accountEmail: null }));
     return NextResponse.json({ clients: [...clients, ...contacts] }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {

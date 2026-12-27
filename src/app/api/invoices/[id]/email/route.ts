@@ -1,3 +1,4 @@
+import { transactionalEmail } from "@/lib/email/transactional-template";
 import { getSystemSettings } from "@/lib/system/settings";
 import { systemDefaults } from "@/lib/system/shared";
 import { NextResponse } from "next/server";
@@ -25,10 +26,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const settings = await getSystemSettings().catch(() => systemDefaults);
     const pdf = await renderInvoicePdf(data);
     const number = String(data.number).padStart(4, "0");
+    const message = transactionalEmail({ category: "Billing", title: "Invoice INV-" + number, intro: "Hello, your invoice is attached as a PDF.", details: [{ label: "Project", value: data.projectName }], note: "If you have any questions about this invoice, please reply to this email." });
     await transport.sendMail({ from: { name: settings.senderName, address: from }, to: parsed.data.to,
       subject: `Visionary Network invoice INV-${number}`,
-      text: `Hello,\n\nPlease find invoice INV-${number} for ${data.projectName} attached.\n\nThank you,\nVisionary Network`,
-      attachments: [{ filename: `INV-${number}.pdf`, content: pdf, contentType: "application/pdf" }] });
+      ...message,
+      attachments: [...message.attachments, { filename: `INV-${number}.pdf`, content: pdf, contentType: "application/pdf" }] });
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error("[invoice email]", error);

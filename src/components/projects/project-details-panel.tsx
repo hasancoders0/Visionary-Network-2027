@@ -20,6 +20,7 @@ function formatWorkTime(seconds?: number) {
 
 export function ProjectDetailsPanel({ project, showViewProjectButton = false, editHref, workDiarySummary }: { project: WorkspaceRecord; showViewProjectButton?: boolean; editHref?: string; workDiarySummary?: ProjectWorkDiarySummary | null }) {
   const { data } = project;
+  const internal = data.workType === "INTERNAL" || data.budgetType === "No budget";
   const teamMembers = parseProjectTeam(data.teamMembers);
   const assets = parseProjectAssets(data.assets);
   const githubUrl = isHttpUrl(data.githubUrl) ? data.githubUrl : "";
@@ -51,10 +52,11 @@ export function ProjectDetailsPanel({ project, showViewProjectButton = false, ed
       <div className="grid gap-x-5 gap-y-5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
         <Detail label="Start date" value={data.startDate} />
         <Detail label="Complete date" value={data.completionDate} />
-        {data.budgetType && <Detail label="Billing type" value={billingType ? projectBillingLabels[billingType] : data.budgetType} />}
-        {data.budgetType && <Detail label="Budget" value={budget} />}
+        <Detail label="Project type" value={internal ? "Internal Work" : "Client Work"} />
+        {!internal && data.budgetType && <Detail label="Billing type" value={billingType ? projectBillingLabels[billingType] : data.budgetType} />}
+        {!internal && data.budgetType && <Detail label="Budget" value={budget} />}
       </div>
-      {terms && billingType && billingType !== "NONE" && <div className="space-y-3 border-t border-slate-200 pt-5">
+      {!internal && terms && billingType && billingType !== "NONE" && <div className="space-y-3 border-t border-slate-200 pt-5">
         <h2 className="text-sm font-bold text-slate-900">Billing information</h2>
         {terms.reportedReceived && <Detail label="Reported received" value={`${data.currency} ${terms.reportedReceived}`}/>}
         {billingType === "FULL" && <Detail label="Payment timing" value={terms.schedule === "UPFRONT" ? "Upfront" : "On completion"}/>}

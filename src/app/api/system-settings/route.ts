@@ -1,3 +1,4 @@
+import { transactionalEmail } from "@/lib/email/transactional-template";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -50,7 +51,7 @@ export async function POST(request: Request) {
   const settings = await getSystemSettings();
   const transport = createTransport({ host: smtp.host, port: smtp.port, secure: smtp.port === 465, requireTLS: smtp.port !== 465, auth: { user: smtp.email, pass: process.env.WS_PASS }, connectionTimeout: 12000, socketTimeout: 20000 });
   try {
-    const result = await transport.sendMail({ from: { name: settings.senderName, address: smtp.email }, to: user.email, subject: "Workspace email test", text: "Your workspace email configuration is working." });
+    const result = await transport.sendMail({ from: { name: settings.senderName, address: smtp.email }, to: user.email, subject: "Workspace email test", ...transactionalEmail({ category: "System settings", title: "Workspace email test", intro: "Your workspace email configuration is working.", note: "This message was sent from your workspace email settings." }) });
     if (!result.accepted?.length) throw new Error("Not accepted");
     return NextResponse.json({ ok: true, recipient: user.email });
   } catch { return NextResponse.json({ error: "SMTP test failed. Check the server configuration." }, { status: 502 }); }

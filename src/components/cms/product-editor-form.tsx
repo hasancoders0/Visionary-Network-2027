@@ -8,6 +8,7 @@ import { RichContentEditor, sanitizeRichHtml } from "@/components/cms/rich-conte
 import { WorkspacePageLayout } from "@/components/layouts/workspace-page-layout";
 import { ImageGalleryField, ImageSourceField, type GalleryAsset } from "@/components/shared/image-source-field";
 import { CmsPageSkeleton } from "@/components/cms/cms-page-skeleton";
+import { useDeleteConfirmation } from "@/components/ui/delete-confirmation-provider";
 
 type ProductCategory = { id: string; name: string };
 const inputClass = "mt-2 h-10 w-full rounded-md border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-4 focus:ring-primary/10";
@@ -18,6 +19,7 @@ function toEditableSlug(value: string) { return value.normalize("NFKD").replace(
 
 export function ProductEditorForm({ mode = "create", productId }: { mode?: "create" | "edit"; productId?: string }) {
   const router = useRouter();
+  const confirmDelete = useDeleteConfirmation();
   const [title, setTitle] = useState("");
   const [slug, setSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
@@ -109,7 +111,7 @@ export function ProductEditorForm({ mode = "create", productId }: { mode?: "crea
   }
 
   async function removeProduct() {
-    if (!productId || !window.confirm("Delete this product? This cannot be undone.")) return;
+    if (!productId || !await confirmDelete({ title: "Delete product?", description: `“${title}” will be permanently deleted. This cannot be undone.`, confirmLabel: "Delete product" })) return;
     setError(""); setDeleting(true);
     try { const response = await dashboardFetch(`/api/cms/products/${encodeURIComponent(productId)}`, { method: "DELETE" }); const result = await response.json(); if (!response.ok) throw new Error(result.error || "Could not delete this product."); router.push("/cms/products"); router.refresh(); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Could not delete this product."); }

@@ -2,6 +2,7 @@ import { billingTermsSchema, validProjectBilling } from "@/features/billing/type
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/features/authentication/server-session";
 import { getPrismaClient } from "@/lib/database/prisma";
+import { getInternalProjectAccount, INTERNAL_PROJECT_EMAIL } from "@/features/projects/project-work-type";
 
 const statuses = { Planning: "PLANNING", "In progress": "IN_PROGRESS", Revisions: "REVISIONS", "On hold": "ON_HOLD", Completed: "COMPLETED", Cancelled: "CANCELLED" } as const;
 const budgetTypes = { "Fixed price": "FIXED_PRICE", Hourly: "HOURLY", Retainer: "RETAINER", "No budget": "NO_BUDGET" } as const;
@@ -16,6 +17,9 @@ export async function POST(request: Request) {
     if (user.role !== "ADMIN") return NextResponse.json({ error: "Only an administrator can create a project." }, { status: 403 });
 
     const body = await request.json() as Record<string, unknown>;
+    const workType = body.workType ?? "CLIENT";
+    if (workType !== "CLIENT" && workType !== "INTERNAL") return NextResponse.json({ error: "Choose a valid project type." }, { status: 400 });
+    const internal = workType === "INTERNAL";
     const terms = billingTermsSchema.safeParse(body.billingTerms);
     if (body.billingTerms != null && !terms.success) return NextResponse.json({ error: "Check billing terms." }, { status: 400 });
     const name = typeof body.name === "string" ? body.name.trim() : "";
@@ -33,20 +37,21 @@ export async function POST(request: Request) {
     const gitRepoUrl = typeof body.gitRepoUrl === "string" ? body.gitRepoUrl.trim() : "";
     const assets = Array.isArray(body.assets) ? body.assets.filter((asset): asset is { label: string; url: string } => Boolean(asset && typeof asset === "object" && typeof (asset as { label?: unknown }).label === "string" && typeof (asset as { url?: unknown }).url === "string" && (asset as { label: string }).label.trim() && (asset as { url: string }).url.trim())).map((asset) => ({ label: asset.label.trim().slice(0, 120), url: asset.url.trim().slice(0, 2048) })) : [];
 
-    if (!name || name.length > 180 || !clientName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clientEmail) || !startDate || Number.isNaN(startDate.getTime()) || (Boolean(body.completionDate) && (!completionDate || Number.isNaN(completionDate.getTime()))) || !status || !budgetType || !teamMemberIds || briefHtml.length > 100_000 || assets.length > 30) {
+    if (!name || name.length > 180 || (!internal && (!clientName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clientEmail) || clientEmail === INTERNAL_PROJECT_EMAIL)) || !startDate || Number.isNaN(startDate.getTime()) || (Boolean(body.completionDate) && (!completionDate || Number.isNaN(completionDate.getTime()))) || !status || (!internal && (!budgetType || budgetType === "NO_BUDGET")) || !teamMemberIds || briefHtml.length > 100_000 || assets.length > 30) {
       return NextResponse.json({ error: "Check the project name, client, dates, team, and project details." }, { status: 400 });
     }
     if (status === "COMPLETED" && !completionDate) return NextResponse.json({ error: "Add the completion date for a completed project." }, { status: 400 });
     if (completionDate && completionDate < startDate) return NextResponse.json({ error: "The completion date cannot be earlier than the start date." }, { status: 400 });
-    const amount = budgetType === "NO_BUDGET" ? null : Number(budget);
-    if (budgetType !== "NO_BUDGET" && (!Number.isFinite(amount) || amount! <= 0 || !currency)) return NextResponse.json({ error: "Enter a valid budget amount and currency." }, { status: 400 });
-    if (terms.success && !validProjectBilling(terms.data, amount, budgetType)) return NextResponse.json({ error: "Check the billing type, rates, advance and milestones." }, { status: 400 });
+    const effectiveBudgetType = internal ? "NO_BUDGET" : budgetType!;
+    const amount = internal ? null : Number(budget);
+    if (!internal && (!Number.isFinite(amount) || amount! <= 0 || !currency)) return NextResponse.json({ error: "Enter a valid budget amount and currency." }, { status: 400 });
+    if (!internal && terms.success && !validProjectBilling(terms.data, amount, effectiveBudgetType)) return NextResponse.json({ error: "Check the billing type, rates, advance and milestones." }, { status: 400 });
 
     const prisma = getPrismaClient();
     const record = await prisma.$transaction(async (transaction) => {
       const team = await transaction.user.findMany({ where: { id: { in: teamMemberIds }, role: { in: ["ADMIN", "EMPLOYEE", "SALESPERSON"] }, status: "ACTIVE" }, select: { id: true } });
       if (team.length !== teamMemberIds.length) throw new Error("One or more selected team members are unavailable.");
-      let client = await transaction.clientProfile.findUnique({ where: { email: clientEmail }, select: { id: true } });
+      let client = internal ? await getInternalProjectAccount(transaction) : await transaction.clientProfile.findUnique({ where: { email: clientEmail }, select: { id: true } });
       if (!client) client = await transaction.clientProfile.create({ data: { fullName: clientName, email: clientEmail }, select: { id: true } });
       const service = serviceType ? await transaction.service.findFirst({ where: { title: serviceType }, select: { id: true } }) : null;
       return transaction.project.create({
@@ -57,10 +62,10 @@ export async function POST(request: Request) {
           name,
           serviceTypeSnapshot: serviceType || null,
           status: status as "PLANNING" | "IN_PROGRESS" | "REVISIONS" | "ON_HOLD" | "COMPLETED" | "CANCELLED",
-          budgetType: budgetType as "FIXED_PRICE" | "HOURLY" | "RETAINER" | "NO_BUDGET",
-          ...(terms.success ? { billingTerms: terms.data } : {}),
+          budgetType: effectiveBudgetType,
+          ...(internal ? { billingTerms: { billingType: "NONE", schedule: "CUSTOM" } } : terms.success ? { billingTerms: terms.data } : {}),
           budgetAmount: amount === null ? null : amount,
-          currency: budgetType === "NO_BUDGET" ? null : currency as "USD" | "EUR" | "GBP" | "BDT" | "AED" | null,
+          currency: internal ? null : currency as "USD" | "EUR" | "GBP" | "BDT" | "AED" | null,
           startDate,
           completionDate,
           completedAt: status === "COMPLETED" ? new Date() : null,
@@ -88,6 +93,9 @@ export async function PUT(request: Request) {
     if (user.role !== "ADMIN") return NextResponse.json({ error: "Only an administrator can edit a project." }, { status: 403 });
 
     const body = await request.json() as Record<string, unknown>;
+    const workType = body.workType ?? "CLIENT";
+    if (workType !== "CLIENT" && workType !== "INTERNAL") return NextResponse.json({ error: "Choose a valid project type." }, { status: 400 });
+    const internal = workType === "INTERNAL";
     const terms = billingTermsSchema.safeParse(body.billingTerms);
     if (body.billingTerms != null && !terms.success) return NextResponse.json({ error: "Check billing terms." }, { status: 400 });
     const id = typeof body.id === "string" ? body.id : "";
@@ -106,14 +114,15 @@ export async function PUT(request: Request) {
     const gitRepoUrl = typeof body.gitRepoUrl === "string" ? body.gitRepoUrl.trim() : "";
     const assets = Array.isArray(body.assets) ? body.assets.filter((asset): asset is { label: string; url: string } => Boolean(asset && typeof asset === "object" && typeof (asset as { label?: unknown }).label === "string" && typeof (asset as { url?: unknown }).url === "string" && (asset as { label: string }).label.trim() && (asset as { url: string }).url.trim())).map((asset) => ({ label: asset.label.trim().slice(0, 120), url: asset.url.trim().slice(0, 2048) })) : [];
 
-    if (!isUuid(id) || !name || name.length > 180 || !clientName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clientEmail) || !startDate || Number.isNaN(startDate.getTime()) || (Boolean(body.completionDate) && (!completionDate || Number.isNaN(completionDate.getTime()))) || !status || !budgetType || !teamMemberIds || briefHtml.length > 100_000 || assets.length > 30) {
+    if (!isUuid(id) || !name || name.length > 180 || (!internal && (!clientName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clientEmail) || clientEmail === INTERNAL_PROJECT_EMAIL)) || !startDate || Number.isNaN(startDate.getTime()) || (Boolean(body.completionDate) && (!completionDate || Number.isNaN(completionDate.getTime()))) || !status || (!internal && (!budgetType || budgetType === "NO_BUDGET")) || !teamMemberIds || briefHtml.length > 100_000 || assets.length > 30) {
       return NextResponse.json({ error: "Check the project name, client, dates, team, and project details." }, { status: 400 });
     }
     if (status === "COMPLETED" && !completionDate) return NextResponse.json({ error: "Add the completion date for a completed project." }, { status: 400 });
     if (completionDate && completionDate < startDate) return NextResponse.json({ error: "The completion date cannot be earlier than the start date." }, { status: 400 });
-    const amount = budgetType === "NO_BUDGET" ? null : Number(budget);
-    if (budgetType !== "NO_BUDGET" && (!Number.isFinite(amount) || amount! <= 0 || !currency)) return NextResponse.json({ error: "Enter a valid budget amount and currency." }, { status: 400 });
-    if (terms.success && !validProjectBilling(terms.data, amount, budgetType)) return NextResponse.json({ error: "Check the billing type, rates, advance and milestones." }, { status: 400 });
+    const effectiveBudgetType = internal ? "NO_BUDGET" : budgetType!;
+    const amount = internal ? null : Number(budget);
+    if (!internal && (!Number.isFinite(amount) || amount! <= 0 || !currency)) return NextResponse.json({ error: "Enter a valid budget amount and currency." }, { status: 400 });
+    if (!internal && terms.success && !validProjectBilling(terms.data, amount, effectiveBudgetType)) return NextResponse.json({ error: "Check the billing type, rates, advance and milestones." }, { status: 400 });
 
     const prisma = getPrismaClient();
     const updated = await prisma.$transaction(async (transaction) => {
@@ -121,7 +130,7 @@ export async function PUT(request: Request) {
       if (!current) throw new Error("PROJECT_NOT_FOUND"); if (current.status === "IN_REVIEW" && (current.revisionRequestedAt || status !== "PLANNING" || !teamMemberIds.length)) throw new Error("REVIEW_REQUIRED");
       const team = await transaction.user.findMany({ where: { id: { in: teamMemberIds }, role: { in: ["ADMIN", "EMPLOYEE", "SALESPERSON"] }, status: "ACTIVE" }, select: { id: true } });
       if (team.length !== teamMemberIds.length) throw new Error("TEAM_MEMBERS_UNAVAILABLE");
-      let client = await transaction.clientProfile.findUnique({ where: { email: clientEmail }, select: { id: true } });
+      let client = internal ? await getInternalProjectAccount(transaction) : await transaction.clientProfile.findUnique({ where: { email: clientEmail }, select: { id: true } });
       if (!client) client = await transaction.clientProfile.create({ data: { fullName: clientName, email: clientEmail }, select: { id: true } });
       const service = serviceType ? await transaction.service.findFirst({ where: { title: serviceType }, select: { id: true } }) : null;
       const now = new Date();
@@ -141,10 +150,10 @@ export async function PUT(request: Request) {
           name,
           serviceTypeSnapshot: serviceType || null,
           status: status as "PLANNING" | "IN_PROGRESS" | "REVISIONS" | "ON_HOLD" | "COMPLETED" | "CANCELLED",
-          budgetType: budgetType as "FIXED_PRICE" | "HOURLY" | "RETAINER" | "NO_BUDGET",
-          ...(terms.success ? { billingTerms: terms.data } : {}),
+          budgetType: effectiveBudgetType,
+          ...(internal ? { billingTerms: { billingType: "NONE", schedule: "CUSTOM" } } : terms.success ? { billingTerms: terms.data } : {}),
           budgetAmount: amount === null ? null : amount,
-          currency: budgetType === "NO_BUDGET" ? null : currency as "USD" | "EUR" | "GBP" | "BDT" | "AED" | null,
+          currency: internal ? null : currency as "USD" | "EUR" | "GBP" | "BDT" | "AED" | null,
           startDate,
           completionDate,
           completedAt,

@@ -1,10 +1,10 @@
+import { transactionalEmail } from "@/lib/email/transactional-template";
 import { createTransport } from "nodemailer";
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
 import { getPrismaClient } from "@/lib/database/prisma";
 import { getMailboxConfig, connectMailbox, resolveFolderPath } from "@/lib/email/mailbox";
 
-const escape = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 export async function enqueueInquiryMail(tx: Prisma.TransactionClient, inquiryId: string) {
   await tx.$executeRaw`INSERT INTO "InquiryMailOutbox" ("id", "inquiryId", "kind") VALUES (${randomUUID()}::uuid, ${inquiryId}::uuid, 'ADMIN'), (${randomUUID()}::uuid, ${inquiryId}::uuid, 'CONFIRMATION') ON CONFLICT ("inquiryId", "kind") DO NOTHING`;
@@ -33,9 +33,8 @@ export async function processInquiryMail(inquiryId?: string) {
         const subject = admin ? "New website inquiry" : "We received your inquiry";
         const message = admin ? "A new inquiry has been submitted." : "Thank you for contacting Visionary Network. Our team has received your inquiry and will review it.";
         const detail = admin ? [inquiry.name, inquiry.email, inquiry.company, inquiry.itemName].filter(Boolean).join(" · ") : inquiry.itemName;
-        const mail = { from: { name: config.fromName, address: config.user }, to: admin ? config.user : inquiry.email, ...(admin ? { replyTo: inquiry.email } : {}), subject,
-          text: `Hello ${admin ? "team" : inquiry.name},\n\n${message}\n\n${detail}\nReference: ${inquiry.id}\n\n${config.fromName}`,
-          html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#172033;border:1px solid #dbe3ef;border-radius:10px;overflow:hidden"><div style="background:#1746ae;color:white;padding:20px 24px;font-weight:bold">${escape(config.fromName)}</div><div style="padding:24px"><h2>${subject}</h2><p>Hello ${escape(admin ? "team" : inquiry.name)},</p><p>${message}</p><div style="background:#f1f5f9;padding:14px;border-radius:6px">${escape(detail)}<p style="font-size:12px;color:#64748b">Reference: ${inquiry.id}</p></div></div></div>` };
+        const content = transactionalEmail({ category: "Website inquiry", title: subject, intro: "Hello " + (admin ? "team" : inquiry.name) + ". " + message, details: [{ label: admin ? "Inquiry details" : "Interested in", value: detail || "General inquiry" }, { label: "Reference", value: inquiry.id }], note: admin ? "Review this inquiry in your workspace." : "Our team will review your inquiry and get back to you." });
+        const mail = { from: { name: config.fromName, address: config.user }, to: admin ? config.user : inquiry.email, ...(admin ? { replyTo: inquiry.email } : {}), subject, ...content };
         const result = await smtp.sendMail(mail);
         if (!result.accepted?.length) throw new Error("Recipient not accepted");
         await db.$executeRaw`UPDATE "InquiryMailOutbox" SET "sentAt" = CURRENT_TIMESTAMP, "claimedAt" = NULL WHERE "id" = ${row.id}::uuid`;
