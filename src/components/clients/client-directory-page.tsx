@@ -7,7 +7,7 @@ import { Building2, CalendarDays, MapPin, Mail, Phone, UserRound, Users, Pencil 
 import { WorkspacePageLayout } from "@/components/layouts/workspace-page-layout";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { ClientInvitationPanel } from "@/components/clients/client-invitation-panel";
-import { NewClientPanel } from "@/components/clients/new-client-panel";
+
 
 type ClientRecord = {
   id: string;
@@ -45,7 +45,7 @@ export function ClientDirectoryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [invite, setInvite] = useState<{ name: string; email: string } | null>(null);
-  const [creating, setCreating] = useState(false);
+
   const [refreshVersion, setRefreshVersion] = useState(0);
 
   useEffect(() => {
@@ -71,10 +71,10 @@ export function ClientDirectoryPage() {
     { id: "actions", header: "Actions", cell: (client) => <Link href={`/clients/${encodeURIComponent(client.id)}/edit`} onClick={(event) => event.stopPropagation()} aria-label={`Edit ${client.fullName}`} title="Edit client account" className="relative z-20 inline-flex size-8 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 transition hover:border-blue-200 hover:bg-blue-50 hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><Pencil size={14}/></Link>, className: "w-20 text-center" },
   ], []);
 
-  const table = <DataTable rows={clients} columns={columns} getRowId={(client) => client.id} selectedRowId={selectedClient?.id} onRowSelect={(client) => { setSelectedId(client.id); setInvite(null); setCreating(false); }} getSearchText={(client) => [client.fullName, client.companyName, client.accountEmail, client.email, client.phone, client.location].filter(Boolean).join(" ")} searchPlaceholder="Search clients" loading={loading} title="Client directory" description={`${clients.length} ${clients.length === 1 ? "client" : "clients"}`} emptyTitle="No clients yet" emptyDescription="Add a client to get started." variant="plain" />;
+  const table = <DataTable rows={clients} columns={columns} getRowId={(client) => client.id} selectedRowId={selectedClient?.id} onRowSelect={(client) => { setSelectedId(client.id); setInvite(null); }} getSearchText={(client) => [client.fullName, client.companyName, client.accountEmail, client.email, client.phone, client.location].filter(Boolean).join(" ")} searchPlaceholder="Search clients" loading={loading} title="Client directory" description={`${clients.length} ${clients.length === 1 ? "client" : "clients"}`} emptyTitle="No clients yet" emptyDescription="Add a client to get started." variant="plain" />;
 
   return <div className="workspace-directory-layout space-y-5">
-    <WorkspacePageLayout icon={<Users size={18}/>} title="Clients" description="Review client accounts, contact details, and the relationships or projects connected to them." headerAction={<button type="button" onClick={() => { setInvite(null); setCreating(true); }} className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white transition hover:bg-primary-hover">New Client</button>} leftPanel={table} rightPanel={creating ? <NewClientPanel onCancel={() => setCreating(false)} onSaved={(id) => { setSelectedId(id); setCreating(false); setRefreshVersion(version => version + 1); }}/> : invite ? <ClientInvitationPanel key={invite.email} name={invite.name} email={invite.email} onCancel={() => setInvite(null)} onSent={() => setRefreshVersion(version => version + 1)}/> : <ClientPreview client={selectedClient} onInvite={() => selectedClient?.email && setInvite({ name: selectedClient.fullName, email: selectedClient.email })}/>} rightPanelLabel="Selected client details" rightPanelClassName="flex flex-col"/>
+    <WorkspacePageLayout icon={<Users size={18}/>} title="Clients" description="Review client accounts, contact details, and the relationships or projects connected to them." headerAction={<Link href="/clients/new" className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-4 text-xs font-bold text-white transition hover:bg-primary-hover">New Client</Link>} leftPanel={table} rightPanel={invite ? <ClientInvitationPanel key={invite.email} name={invite.name} email={invite.email} onCancel={() => setInvite(null)} onSent={() => setRefreshVersion(version => version + 1)}/> : <ClientPreview client={selectedClient} onInvite={() => selectedClient?.email && setInvite({ name: selectedClient.fullName, email: selectedClient.email })}/>} rightPanelLabel="Selected client details" rightPanelClassName="flex flex-col"/>
     {error && <p role="alert" className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-xs leading-5 text-rose-800">{error}</p>}
     <p className="rounded-md border border-slate-200 bg-white px-4 py-3 text-[11px] leading-5 text-slate-500">Clients can be registered or unregistered. Invite an unregistered client when portal access is needed.</p>
   </div>;
