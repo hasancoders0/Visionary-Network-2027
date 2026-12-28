@@ -3,6 +3,44 @@ import { getAuthenticatedUser } from "@/features/authentication/server-session";
 import { getPrismaClient } from "@/lib/database/prisma";
 import { INTERNAL_PROJECT_EMAIL } from "@/features/projects/project-work-type";
 
+export async function POST(request: Request) {
+  const actor = await getAuthenticatedUser(request);
+  if (!actor) return NextResponse.json({ error: "Please sign in to create clients." }, { status: 401 });
+  if (actor.role !== "ADMIN") return NextResponse.json({ error: "Only administrators can create clients." }, { status: 403 });
+
+  let body: Record<string, unknown>;
+  try { body = await request.json() as Record<string, unknown>; }
+  catch { return NextResponse.json({ error: "Invalid client details." }, { status: 400 }); }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "Invalid client details." }, { status: 400 });
+  const read = (key: string) => typeof body[key] === "string" ? (body[key] as string).trim() : "";
+  const fullName = read("fullName");
+  const email = read("email").toLowerCase();
+  if (!fullName || fullName.length > 160 || (email && (email.length > 254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)))) {
+    return NextResponse.json({ error: "Enter a client name and a valid email address if provided." }, { status: 400 });
+  }
+  const details = { companyName: read("companyName"), phone: read("phone"), location: read("location"), whatsappNumber: read("whatsappNumber"), source: read("source") };
+  if (Object.values(details).some(value => value.length > 255)) return NextResponse.json({ error: "Client details must be 255 characters or fewer." }, { status: 400 });
+  const prisma = getPrismaClient();
+  try {
+    if (email) {
+      const [profile, account] = await Promise.all([
+        prisma.clientProfile.findFirst({ where: { email: { equals: email, mode: "insensitive" } }, select: { id: true } }),
+        prisma.user.findFirst({ where: { email: { equals: email, mode: "insensitive" } }, select: { id: true } }),
+      ]);
+      if (profile || account) return NextResponse.json({ error: "A client or account already uses this email." }, { status: 409 });
+    }
+    const client = await prisma.clientProfile.create({ data: {
+      fullName, email: email || null, companyName: details.companyName || null, phone: details.phone || null,
+      location: details.location || null, whatsappNumber: details.whatsappNumber || null, source: details.source || null,
+    }, select: { id: true } });
+    return NextResponse.json({ client }, { status: 201 });
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") return NextResponse.json({ error: "A client already uses this email." }, { status: 409 });
+    console.error("[clients/create] Could not create client:", error);
+    return NextResponse.json({ error: "Could not save the client." }, { status: 503 });
+  }
+}
+
 export async function GET() {
   try {
     const user = await getAuthenticatedUser();
