@@ -1,3 +1,4 @@
+import { pendingClientAccount } from "@/features/clients/pending-client-account";
 import { createHash } from "node:crypto";
 import { hash } from "bcryptjs";
 import { NextResponse } from "next/server";
@@ -18,7 +19,7 @@ async function findInvitation(token: string) {
       adminProfile: { select: { name: true, title: true } },
       employeeProfile: { select: { name: true, title: true, employmentType: true, businessEmail: true } },
       salespersonProfile: { select: { name: true, title: true, employmentType: true, businessEmail: true } },
-      clientProfile: { select: { fullName: true } },
+      clientProfile: { select: { fullName: true, profilePreferences: true } },
     },
   });
 }
@@ -32,6 +33,7 @@ export async function GET(request: Request) {
     }
     const profile = invitation.adminProfile ?? invitation.employeeProfile ?? invitation.salespersonProfile;
     return NextResponse.json({ invitation: {
+      suggestedUsername: pendingClientAccount(invitation.clientProfile?.profilePreferences ?? null).username,
       email: invitation.email,
       name: profile?.name ?? invitation.clientProfile?.fullName ?? invitation.email,
       role: invitation.role,

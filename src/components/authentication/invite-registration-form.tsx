@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, LockKeyhole } from "lucide-react";
 
 const inputClass = "mt-2 h-11 w-full rounded-md border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-4 focus:ring-primary/10";
-type Invitation = { email: string; name: string; role: "ADMIN" | "EMPLOYEE" | "SALESPERSON" | "CLIENT"; title: string | null; employmentType: string | null; businessEmail: string | null };
+type Invitation = { suggestedUsername?: string; email: string; name: string; role: "ADMIN" | "EMPLOYEE" | "SALESPERSON" | "CLIENT"; title: string | null; employmentType: string | null; businessEmail: string | null };
 
 export function InviteRegistrationForm({ token }: { token?: string }) {
   const router = useRouter();
@@ -26,7 +26,7 @@ export function InviteRegistrationForm({ token }: { token?: string }) {
       .then(async (response) => {
         const result = await response.json() as { invitation?: Invitation; error?: string };
         if (!response.ok || !result.invitation) throw new Error(result.error || "This invitation is unavailable.");
-        if (!cancelled) setInvitation(result.invitation);
+        if (!cancelled) { setInvitation(result.invitation); setUsername(result.invitation.suggestedUsername ?? ""); }
       })
       .catch((reason: unknown) => { if (!cancelled) setError(reason instanceof Error ? reason.message : "Could not verify this invitation."); })
       .finally(() => { if (!cancelled) setLoading(false); });

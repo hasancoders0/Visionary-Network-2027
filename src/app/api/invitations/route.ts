@@ -41,7 +41,14 @@ export async function POST(request: Request) {
     const existing = await prisma.user.findFirst({ where: { OR: [{ email: businessEmail }, ...(kind === "team" ? [{ adminProfile: { is: { businessEmail } } }, { employeeProfile: { is: { businessEmail } } }, { salespersonProfile: { is: { businessEmail } } }] : [])] }, select: { id: true } });
     if (existing) return NextResponse.json({ error: "An account already exists for this business email." }, { status: 409 });
     if (kind === "client") {
-      const client = await prisma.clientProfile.findUnique({ where: { email }, select: { id: true, userId: true } });
+      const clientId = typeof body.clientId === "string" ? body.clientId : "";
+      if (clientId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(clientId)) return NextResponse.json({ error: "Invalid client." }, { status: 400 });
+      const client = clientId
+        ? await prisma.clientProfile.findUnique({ where: { id: clientId }, select: { id: true, userId: true, registrationStatus: true } })
+        : await prisma.clientProfile.findUnique({ where: { email }, select: { id: true, userId: true, registrationStatus: true } });
+      if (clientId && (!client || client.registrationStatus === "ARCHIVED")) return NextResponse.json({ error: "This client cannot be invited." }, { status: 409 });
+      const emailOwner = await prisma.clientProfile.findUnique({ where: { email }, select: { id: true } });
+      if (emailOwner && client && emailOwner.id !== client.id) return NextResponse.json({ error: "This email belongs to another client." }, { status: 409 });
       if (client?.userId) return NextResponse.json({ error: "A client account already exists for this email." }, { status: 409 });
       const invited = await prisma.$transaction(async (tx) => {
         const created = await tx.user.create({ data: {

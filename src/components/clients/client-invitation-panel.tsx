@@ -4,8 +4,8 @@ import { dashboardFetch } from "@/features/dashboard/dashboard-cache";
 import { useState, type FormEvent } from "react";
 import { Check, LoaderCircle, Mail } from "lucide-react";
 
-export function ClientInvitationPanel({ name = "", email = "", onCancel, onSent }: {
-  name?: string; email?: string; onCancel: () => void; onSent: () => void;
+export function ClientInvitationPanel({ clientId, name = "", email = "", onCancel, onSent }: {
+  clientId?: string; name?: string; email?: string; onCancel: () => void; onSent: () => void;
 }) {
   const [fullName, setFullName] = useState(name);
   const [address, setAddress] = useState(email);
@@ -22,7 +22,7 @@ export function ClientInvitationPanel({ name = "", email = "", onCancel, onSent 
     try {
       const response = await dashboardFetch("/api/invitations", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind: "client", name: fullName.trim(), email: normalized }),
+        body: JSON.stringify({ kind: "client", clientId, name: fullName.trim(), email: normalized }),
       });
       const result = await response.json() as { error?: string; sent?: boolean };
       if (!response.ok || !result.sent) throw new Error(result.error || "Could not send this invitation.");

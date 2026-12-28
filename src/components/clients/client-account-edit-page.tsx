@@ -75,15 +75,14 @@ export function ClientAccountEditPage({ userId }: { userId: string }) {
     ? <div className="flex min-h-64 items-center justify-center text-sm text-slate-500"><LoaderCircle size={16} className="mr-2 animate-spin"/>Loading client account…</div>
     : error && !client.id
       ? <p role="alert" className="rounded-md border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{error}</p>
-      : <form onSubmit={saveClient} className="space-y-7">
+      : <form id="client-edit-form" onSubmit={saveClient} className="space-y-7">
           <section className="space-y-4">
             <div className="flex items-center gap-2 border-b border-slate-100 pb-3"><UserRound size={16} className="text-primary"/><h2 className="text-sm font-bold text-slate-900">Client account</h2></div>
             <div className="grid gap-4 md:grid-cols-2">
               <label className={labelClass}>Full name<input required value={client.fullName} onChange={(event) => update("fullName", event.target.value)} className={fieldClass} autoComplete="name"/></label>
-              {client.userStatus !== "UNREGISTERED" && <><label className={labelClass}>Sign-in email<input required type="email" value={client.accountEmail} onChange={(event) => update("accountEmail", event.target.value)} className={fieldClass} autoComplete="email"/></label>
+              <label className={labelClass}>Sign-in email<input required={client.userStatus !== "UNREGISTERED"} type="email" value={client.accountEmail} onChange={(event) => update("accountEmail", event.target.value)} className={fieldClass} autoComplete="email"/></label>
               <label className={labelClass}>Username<input value={client.username} onChange={(event) => update("username", event.target.value)} className={fieldClass} autoComplete="username" placeholder="Optional username"/></label>
-              <label className={labelClass}>Account status<select value={client.userStatus} onChange={(event) => update("userStatus", event.target.value)} className={fieldClass}>{["INVITED", "ACTIVE", "ON_LEAVE", "TERMINATED", "DISABLED"].map((status) => <option key={status} value={status}>{status.replaceAll("_", " ")}</option>)}</select></label>
-              </>}<label className={labelClass}>Client profile status<select value={client.registrationStatus} onChange={(event) => update("registrationStatus", event.target.value)} className={fieldClass}>{["UNREGISTERED", "INVITED", "REGISTERED", "ARCHIVED"].map((status) => <option key={status} value={status}>{status.replaceAll("_", " ")}</option>)}</select></label>
+
             </div>
           </section>
 
@@ -107,5 +106,12 @@ export function ClientAccountEditPage({ userId }: { userId: string }) {
           </div>
         </form>;
 
-  return <WorkspacePageLayout className="project-detail-layout" icon={<UserRound size={18}/>} title="Edit client" description="Update this Client account and its contact information." headerAction={<Link href="/clients" className="inline-flex h-9 items-center gap-2 rounded-md border border-slate-200 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"><ArrowLeft size={14}/>Clients</Link>} leftPanel={<div className="p-5 sm:p-7">{form}</div>} rightPanel={<div className="space-y-4"><div><p className="text-[10px] font-bold uppercase tracking-[.12em] text-blue-600">Role</p><p className="mt-1 text-sm font-semibold text-slate-900">Client</p></div><p className="text-xs leading-5 text-slate-500">This editor updates the existing user account while keeping its role set to Client.</p></div>} rightPanelLabel="Account role" rightPanelClassName="flex flex-col"/>;
+  return <WorkspacePageLayout className="project-detail-layout" icon={<UserRound size={18}/>} title="Edit client" description="Update this Client account and its contact information." headerAction={<Link href="/clients" className="inline-flex h-9 items-center gap-2 rounded-md border border-slate-200 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"><ArrowLeft size={14}/>Clients</Link>} leftPanel={<div className="p-5 sm:p-7">{form}</div>} rightPanel={<div className="space-y-5">
+    <div><p className="text-[10px] font-bold uppercase tracking-[.12em] text-blue-600">Role</p><p className="mt-1 text-sm font-semibold text-slate-900">Client</p></div>
+    {!loading && client.id && <div className="space-y-4 border-t border-slate-100 pt-4">
+      <h2 className="text-sm font-bold text-slate-900">Status</h2>
+      {client.userStatus !== "UNREGISTERED" ? <label className={labelClass}>Account status<select form="client-edit-form" value={client.userStatus} onChange={event => update("userStatus", event.target.value)} className={fieldClass}>{["INVITED", "ACTIVE", "ON_LEAVE", "TERMINATED", "DISABLED"].map(status => <option key={status} value={status}>{status.replaceAll("_", " ")}</option>)}</select></label> : <p className="text-xs text-slate-500">Account status · Unregistered</p>}
+      <label className={labelClass}>Client profile status<select form="client-edit-form" value={client.registrationStatus} onChange={event => update("registrationStatus", event.target.value)} className={fieldClass}>{(client.userStatus === "UNREGISTERED" ? ["UNREGISTERED", "ARCHIVED"] : ["UNREGISTERED", "INVITED", "REGISTERED", "ARCHIVED"]).map(status => <option key={status} value={status}>{status.replaceAll("_", " ")}</option>)}</select></label>
+    </div>}
+  </div>} rightPanelLabel="Client status" rightPanelClassName="flex flex-col"/>;
 }
